@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import Modal from './Modal';
+import { PARAMETER_GROUPS, STATUS_META } from '../data/monitoringStations';
+
+const EMPTY = { id: '', name: '', area: '', lat: '', lng: '', setting: '', groups: ['air'], status: 'active' };
+
+export default function StationForm({ open, onClose, onSave, initial, existingIds }) {
+  const editing = Boolean(initial);
+  const [form, setForm] = useState(() =>
+    initial ? { ...initial, lat: String(initial.lat), lng: String(initial.lng) } : { ...EMPTY, id: nextId(existingIds) },
+  );
+  const [errors, setErrors] = useState({});
+
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const toggleGroup = (g) => set('groups', form.groups.includes(g) ? form.groups.filter((x) => x !== g) : [...form.groups, g]);
+
+  const validate = () => {
+    const e = {};
+    if (!/^[A-Z]{2}-[A-Z]{2}-\d{3}$/.test(form.id)) e.id = 'Use the format VD-AQ-110.';
+    else if (!editing && existingIds.includes(form.id)) e.id = 'This station ID is already in use.';
+    if (form.name.trim().length < 3) e.name = 'Enter a name of at least 3 characters.';
+    if (!form.area.trim()) e.area = 'Enter the area or district.';
+    const lat = Number(form.lat);
+    const lng = Number(form.lng);
+    if (form.lat === '' || Number.isNaN(lat) || lat < -90 || lat > 90) e.lat = 'Latitude must be between −90 and 90.';
+    if (form.lng === '' || Number.isNaN(lng) || lng < -180 || lng > 180) e.lng = 'Longitude must be between −180 and 180.';
+    if (!form.groups.length) e.groups = 'Select at least one parameter group.';
+    setErrors(e);
+    return Object.keys(e).length === 0;
+  };
+
+  const submit = (ev) => {
+    ev.preventDefault();
+    if (!validate()) return;
+    onSave({
+      ...initial,
+      ...form,
+      name: form.name.trim(),
+      area: form.area.trim(),
+      setting: form.setting.trim() || 'Not specified',
+      lat: Number(form.lat),
+      lng: Number(form.lng),
+      installed: initial?.installed ?? new Date().toISOString().slice(0, 10),
+      image: initial?.image ?? (form.groups.includes('water') ? '/images/st-lake.jpg' : '/images/st-park.jpg'),
+      imageAlt: initial?.imageAlt ?? 'Representative photo of the monitoring area',
+      profile: initial?.profile ?? {},
+    });
+    onClose();
+  };
+
+  const field = (k, label, props = {}) => (
+    <div>
+      <label htmlFor={`sf-${k}`} className="label">{label}</label>
+      <input id={`sf-${k}`} className={`input ${errors[k] ? 'input-error' : ''}`} value={form[k]} onChange={(e) => set(k, e.target.value)} aria-invalid={Boolean(errors[k])} aria-describedby={errors[k] ? `sf-${k}-err` : undefined} {...props} />
+      {errors[k] && <p id={`sf-${k}-err`} className="field-error">{errors[k]}</p>}
+    </div>
+  );
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editing ? `Edit ${initial.name}` : 'Add monitoring station'}
+      description="Station records are stored in this browser for the demo. New stations start reporting simulated data straight away."
+      size="lg"
+      footer={
+        <>
+          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button type="submit" form="station-form" className="btn-primary">{editing ? 'Save changes' : 'Add station'}</button>
+        </>
+      }
+    >
+      <form id="station-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {field('id', 'Station ID', { disabled: editing, placeholder: 'VD-AQ-110' })}
+        {field('name', 'Station name', { placeholder: 'e.g. Castlefield Basin' })}
+        {field('area', 'Area or district', { placeholder: 'e.g. Castlefield' })}
+        {field('setting', 'Site description', { placeholder: 'e.g. Roadside, 2 m inlet height' })}
+        {field('lat', 'Latitude', { inputMode: 'decimal', placeholder: '53.4794' })}
+        {field('lng', 'Longitude', { inputMode: 'decimal', placeholder: '-2.2453' })}
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Parameters monitored</legend>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(PARAMETER_GROUPS).map(([k, g]) => (
+              <label key={k} className={`chip cursor-pointer ${form.groups.includes(k) ? 'chip-active' : ''}`}>
+                <input type="checkbox" className="sr-only" checked={form.groups.includes(k)} onChange={() => toggleGroup(k)} />
+                {g.label}
+              </label>
+            ))}
+          </div>
+          {errors.groups && <p className="field-error">{errors.groups}</p>}
+        </fieldset>
+        <fieldset className="sm:col-span-2">
+          <legend className="label">Operational status</legend>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(STATUS_META).map(([k, s]) => (
+              <label key={k} className={`chip cursor-pointer ${form.status === k ? 'chip-active' : ''}`}>
+                <input type="radio" name="status" className="sr-only" checked={form.status === k} onChange={() => set('status', k)} />
+                {s.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </form>
+    </Modal>
+  );
+}
+
+function nextId(ids) {
+  const nums = ids.map((i) => Number(i.split('-')[2])).filter((n) => n < 200);
+  const n = Math.max(100, ...nums) + 1;
+  return `VD-AQ-${n}`;
+}

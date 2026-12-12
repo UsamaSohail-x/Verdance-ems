@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    @apply bg-canvas font-sans text-[14px] text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  h1, h2, h3 { @apply font-display text-ink; letter-spacing: -0.01em; }
+  :focus-visible { @apply outline-none ring-2 ring-leaf/60 ring-offset-2 ring-offset-white; }
+  ::selection { background: #cfe3d4; }
+}
+
+@layer components {
+  .card { @apply min-w-0 rounded-card border border-line bg-white shadow-card; }
+  .card-hover { @apply transition-shadow duration-200 hover:shadow-lift; }
+  .card-title { @apply font-display text-[15px] font-semibold text-ink; }
+  .card-sub { @apply text-[12.5px] text-ink-muted; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-3.5 text-[13px] font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-forest text-white hover:bg-forest-dark; }
+  .btn-secondary { @apply btn border border-line-strong bg-white text-ink hover:bg-sage-mist; }
+  .btn-ghost { @apply btn text-ink-soft hover:bg-sage-mist hover:text-ink; }
+  .btn-danger { @apply btn bg-critical text-white hover:bg-[#c2423e]; }
+  .btn-sm { @apply h-8 px-2.5 text-[12.5px]; }
+  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-soft transition-colors hover:bg-sage-mist hover:text-ink; }
+
+  .input { @apply h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-[13.5px] text-ink placeholder:text-ink-muted/80 transition-colors focus:border-leaf focus:outline-none focus:ring-2 focus:ring-leaf/20; }
+  .input-error { @apply border-critical focus:border-critical focus:ring-critical/20; }
+  .label { @apply mb-1.5 block text-[12.5px] font-medium text-ink-soft; }
+  .field-error { @apply mt-1.5 text-[12px] text-critical; }
+
+  .chip { @apply inline-flex h-8 items-center gap-1.5 rounded-lg border border-line-strong bg-white px-3 text-[12.5px] font-medium text-ink-soft transition-colors hover:bg-sage-mist; }
+  .chip-active { @apply border-forest bg-forest text-white hover:bg-forest-dark; }
+
+  .table-base { @apply w-full border-collapse text-left text-[13px]; }
+  .table-base th { @apply whitespace-nowrap border-b border-line bg-sage-mist/60 px-4 py-2.5 text-[12px] font-semibold text-ink-muted; }
+  .table-base td { @apply whitespace-nowrap border-b border-line/70 px-4 py-3 text-ink-soft; }
+  .table-base tbody tr { @apply transition-colors hover:bg-sage-mist/50; }
+}
+
+/* Leaflet adjustments to match the design system */
+.leaflet-container { font-family: Inter, system-ui, sans-serif; background: #eef2ef; border-radius: inherit; }
+.leaflet-popup-content-wrapper { border-radius: 10px; box-shadow: 0 12px 32px -8px rgba(16, 40, 30, 0.25); }
+.leaflet-popup-content { margin: 12px 14px; font-size: 13px; line-height: 1.45; }
+.leaflet-control-attribution { font-size: 10px; }
+.leaflet-control-zoom a { color: #1D2922 !important; }
+/* Soften the OSM base layer so data markers stand out */
+.leaflet-tile-pane { filter: grayscale(0.85) brightness(1.04) contrast(0.92); }
+.station-marker { background: transparent; border: 0; }
+
+.recharts-cartesian-axis-tick-value { font-size: 11px; fill: #78857D; }
+.recharts-legend-item-text { color: #3C4A42 !important; font-size: 12px; }
+
+.skeleton { background: linear-gradient(90deg, #eef2ef 0%, #f6f8f6 50%, #eef2ef 100%); background-size: 200% 100%; animation: shimmer 1.3s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } to { opacity: 1; transform: none; } }
+.animate-pop { animation: pop-in 140ms ease-out; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-fade { animation: fade-in 160ms ease-out; }
+@keyframes slide-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.animate-toast { animation: slide-up 180ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  aside, header, .no-print { display: none !important; }
+  main { padding: 0 !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; break-inside: avoid; }
+}

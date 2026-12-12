@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Production builds
+dist/
+build/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# Logs
+*.log
+logs/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Development tools
+.vscode/
+.idea/
+
+# Deployment
+.vercel/
+
+# Temporary files
+*.tmp
+*.bak
+
+# Previous assignment documentation
+/docs/build_pdf.py
+/docs/Project-Scope-and-Requirements.pdf
+/docs/assets/
+/screenshots/
