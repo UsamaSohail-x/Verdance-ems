@@ -118,7 +118,7 @@ A simulated sensor covers one category, such as temperature and humidity. Its Mo
 
 Sensor types are air, water, climate and noise. A paused sensor retains its type at that station. Creating a duplicate returns 409. Changes to the station or category of an existing sensor are rejected. A transaction protects station creation and removal and prevents concurrent sensor additions leaving orphans. Use Atlas or a replica set for these operations.
 
-In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. The server samples enabled sensors at active stations. Pausing a group currently hides its generated series. Historical storage and real-time broadcasts remain future work.
+In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. The server samples enabled sensors at active stations. Pausing a sensor stops new measurements while retaining its stored history.
 
 ## Shared alert rules
 
@@ -138,4 +138,16 @@ GET /api/readings/latest requires a bearer token. It serves one shared batch wit
 
 Signed-in clients poll the latest batch, normally every 15 seconds. They match each row to its configured sensor and display the actual sample timestamp. Refresh stations retrieves configuration edits made in another session. The simulator uses the existing seeded formulas with UTC weather and a separate random stream for each sensor. The indices are demonstration values only.
 
-Only the latest batch is held in process memory. History, chart ranges and reports still use the browser preview. Persistent readings, WebSockets and automatic alert evaluation are separate stages.
+The latest snapshot is exposed only after the database transaction commits. The API serves this snapshot from memory. WebSockets and automatic rule evaluation remain future work.
+
+## Stored history
+
+The readings collection stores one validated simulated batch per sampling slot. The slot start is its unique _id. A transaction writes the batch and increments per-sensor UTC hour summaries in readinghours together. On a repeated slot, the original batch is returned without counting it twice. Indexes are created at startup. This requires MongoDB transactions on Atlas or a replica set.
+
+TTL indexes make raw batches eligible for removal after 48 hours and hourly summaries after 190 days. Cleanup is asynchronous. The summary period covers two consecutive 90-day windows. History starts when collection begins. No readings are invented for downtime or previous dates.
+
+Signed-in users can call GET /api/readings/history with sensorId, metric, from, to and optional bucket. Supply inclusive UTC dates as YYYY-MM-DD. The daily limit is 90 dates and the hourly limit is seven. Each populated bucket returns start, count, min, max and average. Daily means divide total sums by total counts. Paused sensors retain their history. Removing a sensor removes the lookup for its ID. Its stored data expires on the same schedule and is never assigned to a replacement sensor.
+
+In Monitoring Locations, select a station. Stored history shows the primary metric of each sensor. Select a one-day period for hourly values or a longer one for daily means. Refresh history requests a new snapshot. The dashboard trends, other historical charts and exports still use browser previews.
+
+Run node --test server/test/history.test.js for focused tests. For the separate integration check, set TEST_MONGO_PORT to a disposable local MongoDB replica set port and run npm.cmd --prefix server run test:history. The script creates and removes its own random test database.

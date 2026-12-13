@@ -1,3 +1,4 @@
+import { prepareReadings, persistBatch } from './readings/store.js';
 import { createSimulator, intervalMs } from './simulation/simulator.js';
 import { mongoRules } from './rules/repository.js';
 import { AlertRule } from './rules/model.js';
@@ -27,6 +28,7 @@ mongoose.set('bufferCommands', false);
 let indexesReady = false;
 const simulator = createSimulator({
   interval: config.interval,
+  persist: persistBatch,
   loadStations: async () => (await mongoStations.list()).map(presentStation),
 });
 const app = createApp({
@@ -63,6 +65,7 @@ async function connect() {
     await User.createIndexes();
     await Sensor.createIndexes();
     await AlertRule.createIndexes();
+    await prepareReadings();
     if (await Station.exists({ groups: { $exists: true } })) {
       console.error('Legacy stations detected. Stop the API, run npm run migrate:sensors in server, then restart.');
       return;

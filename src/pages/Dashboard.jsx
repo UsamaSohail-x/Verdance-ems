@@ -270,7 +270,7 @@ function RecentReadings() {
     { key: 'updated', label: 'Updated', align: 'right', sortValue: (s) => s.updated, render: (s) => (s.updated ? timeAgo(s.updated) : 'Never') },
   ];
   return (
-    <ChartCard title="Recent environmental readings" subtitle="Simulated server readings. A dash indicates no current sample. Historical charts use browser previews." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
+    <ChartCard title="Recent environmental readings" subtitle="Simulated server readings. A dash indicates no current sample. Dashboard trends use browser previews." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
       <DataTable columns={columns} rows={rows} initialSort={{ key: 'updated', dir: 'desc' }} pageSize={7} caption="Latest reading at each monitoring station" />
     </ChartCard>
   );

@@ -1,7 +1,7 @@
 import StationSensors from '../components/StationSensors';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import StationHistory from '../components/StationHistory';
 import { CalendarClock, Crosshair, Filter, MapPin, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import MapView, { MapLegend, stationCondition } from '../components/MapView';
@@ -10,26 +10,19 @@ import StatusBadge, { DemoTag } from '../components/StatusBadge';
 import StationForm from '../components/StationForm';
 import { ConfirmDialog } from '../components/Modal';
 import { EmptyState } from '../components/Feedback';
-import { ChartTooltip } from '../components/ChartCard';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { dailySeries, lastUpdate, latestReading } from '../data/environmentalData';
+import { lastUpdate, latestReading } from '../data/environmentalData';
 import { PARAMETER_GROUPS, STATUS_META } from '../data/monitoringStations';
 import { METRICS } from '../utils/metrics';
-import { fmtDate, fmtDateTime, fmtDay, fmtNum, timeAgo } from '../utils/format';
+import { fmtDate, fmtDateTime, fmtNum, timeAgo } from '../utils/format';
 import { useDocumentTitle } from '../utils/hooks';
-
-const PRIMARY = { air: 'aqi', water: 'wqi', climate: 'temp', noise: 'noise' };
 
 function StationDetail({ station, onClose, onEdit, onDelete, onStatus, canManage }) {
   const { temp } = useApp();
   const r = latestReading(station);
   const updated = lastUpdate(station);
   const cond = stationCondition(station);
-  const metric = PRIMARY[station.groups[0]];
-  const history = dailySeries(station)
-    .slice(-14)
-    .map((d) => ({ label: fmtDay(d.ts), v: metric === 'temp' ? temp.convert(d[metric]) : d[metric] }));
   const readingKeys = Object.keys(METRICS).filter((k) => r?.[k] != null);
 
   return (
@@ -102,21 +95,7 @@ function StationDetail({ station, onClose, onEdit, onDelete, onStatus, canManage
           <p className="text-[13px] text-ink-muted">No current server sample for this station.</p>
         )}
 
-        {metric && (
-          <>
-            <p className="mb-1 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">{METRICS[metric].long}, last 14 days (preview)</p>
-            <div className="h-24">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={history} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-                  <XAxis dataKey="label" hide />
-                  <YAxis hide domain={['dataMin - 2', 'dataMax + 2']} />
-                  <Tooltip content={<ChartTooltip units={{ v: metric === 'temp' ? temp.unit : METRICS[metric].unit }} />} />
-                  <Area type="monotone" dataKey="v" name={METRICS[metric].label} stroke="#2F7D59" fill="#2F7D59" fillOpacity={0.12} strokeWidth={1.8} connectNulls />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </>
-        )}
+        <StationHistory key={'history-' + station.id} sensors={station.sensors} />
 
         {canManage && (
           <div className="mt-5 border-t border-line pt-4">

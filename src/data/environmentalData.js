@@ -10,7 +10,7 @@ import { TODAY, addDays, isoDate, fmtDay, fmtTime, startOfDay } from '../utils/f
 import { computeAqi } from '../utils/metrics';
 
 export const HISTORY_DAYS = 400;
-export const DATA_NOTICE = 'Simulated data. Latest values come from the server. Historical charts and reports use browser previews.';
+export const DATA_NOTICE = 'Simulated data. Latest values come from the server. Station history is stored in MongoDB. Other charts and reports use browser previews.';
 
 const TAU = Math.PI * 2;
 

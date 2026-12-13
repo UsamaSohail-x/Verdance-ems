@@ -44,7 +44,7 @@ export function sampleNetwork(stations, now, interval) {
   return { simulated: true, sampledAt, intervalMs: interval, readings, rejected };
 }
 
-export function createSimulator({ loadStations, interval, now = Date.now, warn = console.warn }) {
+export function createSimulator({ loadStations, interval, persist = batch => batch, now = Date.now, warn = console.warn }) {
   let timer;
   let pending;
   let snapshot = null;
@@ -55,7 +55,8 @@ export function createSimulator({ loadStations, interval, now = Date.now, warn =
       const stations = await loadStations();
       const batch = sampleNetwork(stations, now(), interval);
       if (batch.rejected) warn('Invalid simulated readings skipped: ' + batch.rejected);
-      snapshot = batch;
+      // Wait for storage before publishing any sample to a client.
+      snapshot = await persist(batch);
     } catch {
       snapshot = null;
       warn('Simulation unavailable. Retrying on the next interval.');
