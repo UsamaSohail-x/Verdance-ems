@@ -25,7 +25,7 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
     const lng = Number(form.lng);
     if (form.lat.trim() === '' || Number.isNaN(lat) || lat < -90 || lat > 90) e.lat = 'Latitude must be between −90 and 90.';
     if (form.lng.trim() === '' || Number.isNaN(lng) || lng < -180 || lng > 180) e.lng = 'Longitude must be between −180 and 180.';
-    if (!form.groups.length) e.groups = 'Select at least one parameter group.';
+    if (!editing && !form.groups.length) e.groups = 'Select at least one parameter group.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -41,7 +41,7 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
         setting: form.setting.trim() || 'Not specified',
         lat: Number(form.lat),
         lng: Number(form.lng),
-        groups: form.groups,
+        ...(!editing && { groups: form.groups }),
         status: form.status,
       });
       onClose();
@@ -80,18 +80,22 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
         {field('setting', 'Site description', { maxLength: 180, placeholder: 'e.g. Roadside, 2 m inlet height' })}
         {field('lat', 'Latitude', { inputMode: 'decimal', placeholder: '53.4794' })}
         {field('lng', 'Longitude', { inputMode: 'decimal', placeholder: '-2.2453' })}
-        <fieldset className="sm:col-span-2">
-          <legend className="label">Parameters monitored</legend>
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(PARAMETER_GROUPS).map(([k, g]) => (
-              <label key={k} className={`chip cursor-pointer ${form.groups.includes(k) ? 'chip-active' : ''}`}>
-                <input type="checkbox" className="sr-only" checked={form.groups.includes(k)} onChange={() => toggleGroup(k)} />
-                {g.label}
-              </label>
-            ))}
-          </div>
-          {errors.groups && <p className="field-error">{errors.groups}</p>}
-        </fieldset>
+        {editing ? (
+          <p className="text-sm text-ink-muted sm:col-span-2">Use Manage sensors in the station details to change monitored parameters.</p>
+        ) : (
+          <fieldset className="sm:col-span-2">
+            <legend className="label">Initial simulated sensors</legend>
+            <div className="flex flex-wrap gap-2">
+              {Object.entries(PARAMETER_GROUPS).map(([k, g]) => (
+                <label key={k} className={`chip cursor-pointer ${form.groups.includes(k) ? 'chip-active' : ''}`}>
+                  <input type="checkbox" className="sr-only" checked={form.groups.includes(k)} onChange={() => toggleGroup(k)} />
+                  {g.label}
+                </label>
+              ))}
+            </div>
+            {errors.groups && <p className="field-error">{errors.groups}</p>}
+          </fieldset>
+        )}
         <fieldset className="sm:col-span-2">
           <legend className="label">Operational status</legend>
           <div className="flex flex-wrap gap-2">

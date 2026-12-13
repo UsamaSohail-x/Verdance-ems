@@ -1,6 +1,6 @@
 # Verdance API
 
-The API manages registration, login, profile changes, revocation and shared monitoring stations. Readings still use the browser simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
+The API manages registration, login, profile changes, revocation and shared monitoring stations and sensors. Readings still use the browser simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
 
 ## Local setup
 
@@ -50,7 +50,7 @@ Only the development database operator should run this command. There is no role
 3. Sign in again. Check Settings > Account. The new role should be Environmental Administrator. The operator script invalidates existing tokens. Previously open pages may show stale information until the next protected request.
 4. To remove that access use `npm.cmd --prefix server run admin -- revoke` with the same account details and type REVOKE. Sign in again to verify Public Viewer.
 
-The command targets only the existing viewer or administrator on verdance_dev outside production. It never creates accounts. Keep server/.env private and restrict access to the development machine. The server enforces the admin-only account count endpoint. Station changes are still browser-local at this stage.
+The command targets only the existing viewer or administrator on verdance_dev outside production. It never creates accounts. Keep server/.env private and restrict access to the development machine. The server enforces the admin-only account count endpoint.
 
 ## Checks
 
@@ -63,7 +63,7 @@ npm.cmd run build
 npm.cmd --prefix server start
 ```
 
-Default tests use an isolated user store, real bcrypt at reduced test cost, real JWT verification and HTTP requests. They can pass without Atlas. The separate npm run test:mongo script requires TEST_MONGO_PORT for a disposable MongoDB on 127.0.0.1. It uses production hashing cost, creates a randomly named test database, reconnects, verifies persistence and removes only that database. It never loads .env. Keep the server terminal open. After Account service ready appears, open a second terminal at the same root and run:
+Default tests use an isolated user store, real bcrypt at reduced test cost, real JWT verification and HTTP requests. They can pass without Atlas. The separate npm run test:mongo script requires TEST_MONGO_PORT for a disposable MongoDB replica set on 127.0.0.1 with transactions enabled. It uses production hashing cost, creates a randomly named test database, reconnects, verifies persistence and removes only that database. It never loads .env. Keep the server terminal open. After Account service ready appears, open a second terminal at the same root and run:
 
 ```powershell
 npm.cmd --prefix server run check:live
@@ -86,7 +86,7 @@ src/app.js creates the Express application so HTTP tests can run without connect
 
 ## Monitoring stations
 
-From the project root, after configuring the development database, run `npm.cmd --prefix server run seed:stations`. The script accepts only verdance_dev outside production. It inserts missing examples in monitoringstations, leaving existing IDs untouched. Rerunning it restores deleted examples. It never clears the collection. A station code such as VD-AQ-101 serves as the unique MongoDB _id and the browser receives it as id.
+For a fresh development database, run `npm.cmd --prefix server run seed:stations`. The script accepts only verdance_dev outside production. It inserts missing examples in monitoringstations, leaving existing IDs untouched. Rerunning it restores deleted examples. It never clears the collection. A station code such as VD-AQ-101 serves as the unique MongoDB _id and the browser receives it as id.
 
 All routes require a current bearer token. Any signed-in user can read the network. The API checks the user's current administrator role for each write.
 
@@ -95,9 +95,27 @@ All routes require a current bearer token. Any signed-in user can read the netwo
 | GET /api/stations | Shared list |
 | GET /api/stations/:id | One station |
 | POST /api/stations | Create with id, name, area, setting, lat, lng, groups and status |
-| PATCH /api/stations/:id | Change one or more editable fields, keeping the code fixed |
-| DELETE /api/stations/:id | Remove the shared record after confirmation in the interface |
+| PATCH /api/stations/:id | Change one or more editable fields, keeping the code fixed and editing sensors separately |
+| DELETE /api/stations/:id | Remove the station and its sensors together |
 
 Use Refresh stations in Monitoring Locations to retrieve another session's changes. An administrator editing an older copy can overwrite changes to the same fields. Resolve this by refreshing before editing. The API rejects unknown properties, duplicate groups, out-of-range coordinates and invalid station codes. Duplicate codes return 409.
 
-The database currently stores group labels and optional simulation parameters for each station. Sensor records, stored readings, automatic alerts and live broadcasts are separate development steps.
+## Simulated sensors
+
+For a Step 19 database, stop the old API. Run `npm.cmd --prefix server run migrate:sensors` once from the project root, then start the new API. This command is restricted to verdance_dev outside production. For a fresh database, seed:stations already creates the initial sensors.
+
+The migration creates a unique index on stationId and group. Within a transaction it converts each stored station group to one enabled sensor, then removes the old groups array. The original 13 sites yield 25 sensors. Names, coordinates, station status and simulation profiles stay on the station. Subsequent runs skip converted stations, including ones with deliberately deleted sensors. A duplicate aborts all conversions in that transaction. The previous API expects stored groups, so keep the new API after migration. Git tracks code only.
+
+A simulated sensor covers one category, such as temperature and humidity. Its MongoDB ID stays constant when renamed or paused. Station responses include the full sensor list and a groups array derived from enabled sensors. A station can have zero enabled sensors and still be managed.
+
+| Method and path | Access | Operation |
+| --- | --- | --- |
+| GET /api/sensors?stationId=VD-AQ-101 | Signed in | List sensors. Omit the filter for all stations |
+| GET /api/sensors/:id | Signed in | Read one sensor |
+| POST /api/sensors | Administrator | Supply stationId, group, label and enabled |
+| PATCH /api/sensors/:id | Administrator | Change label or enabled |
+| DELETE /api/sensors/:id | Administrator | Remove one simulated sensor |
+
+Sensor types are air, water, climate and noise. A paused sensor retains its type at that station. Creating a duplicate returns 409. Changes to the station or category of an existing sensor are rejected. A transaction protects station creation and removal and prevents concurrent sensor additions leaving orphans. Use Atlas or a replica set for these operations.
+
+In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. Measurements still come from the browser. Pausing a group currently hides its generated series. Historical storage, alert rules and real-time broadcasts remain future work.

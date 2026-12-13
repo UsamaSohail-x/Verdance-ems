@@ -86,6 +86,19 @@ export function AppProvider({ children, userId }) {
     setStations(list => list.filter(st => st.id !== id));
   }, [request]);
 
+  const changeSensor = useCallback(async (stationId, method, id, body) => {
+    const saved = await request(id ? '/sensors/' + id : '/sensors', { method, body });
+    setStations(list => list.map(st => {
+      if (st.id !== stationId) return st;
+      let sensors = st.sensors;
+      if (method === 'POST') sensors = [...sensors, saved];
+      if (method === 'PATCH') sensors = sensors.map(sensor => sensor.id === id ? saved : sensor);
+      if (method === 'DELETE') sensors = sensors.filter(sensor => sensor.id !== id);
+      const groups = sensors.filter(sensor => sensor.enabled).map(sensor => sensor.group);
+      return { ...st, groups, sensors };
+    }));
+  }, [request]);
+
   // Temperature helpers that respect the user's unit preference.
   const temp = useMemo(() => {
     const f = settings.tempUnit === 'F';
@@ -109,6 +122,7 @@ export function AppProvider({ children, userId }) {
       refreshStations,
       saveStation,
       removeStation,
+      changeSensor,
       alerts,
       unreadCount,
       setAlertRead,
@@ -119,7 +133,7 @@ export function AppProvider({ children, userId }) {
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, refreshStations, saveStation, removeStation, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
   );
 
   if (stationError) {

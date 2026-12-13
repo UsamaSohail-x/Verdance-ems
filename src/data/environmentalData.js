@@ -140,6 +140,7 @@ function readingFor(st, date, hour = null) {
 }
 
 function isDropped(st, date, hourTs = null) {
+  if (!st.groups.length) return true;
   if (st.installed && isoDate(date) < st.installed) return true;
   const now = Date.now();
   if (st.status === 'offline') {

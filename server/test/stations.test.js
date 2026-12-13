@@ -24,9 +24,10 @@ function setup(role = administrator) {
     stations: {
       list: () => [...records.values()],
       get: id => records.get(id),
-      create({ id, ...data }) {
+      create({ id, groups, ...data }) {
         if (records.has(id)) throw Object.assign(new Error('Duplicate'), { code: 11000 });
-        const saved = { _id: id, ...data, __v: 0 };
+        const sensors = groups.map(group => ({ _id: group, group, enabled: true }));
+        const saved = { _id: id, ...data, sensors, __v: 0 };
         records.set(id, saved);
         return saved;
       },
@@ -61,10 +62,11 @@ test('viewers can list stations but cannot create, edit or delete', async () => 
 
 test('administrator CRUD, duplicate protection and public response fields', async () => {
   const { send } = setup();
-  await send('post', path).send(fields).expect(201, fields);
+  const expected = { ...fields, sensors: fields.groups.map(group => ({ id: group, group, enabled: true })) };
+  await send('post', path).send(fields).expect(201, expected);
   await send('post', path).send(fields).expect(409);
-  await send('get', path).expect(200, [fields]);
-  const changed = { ...fields, status: 'maintenance' };
+  await send('get', path).expect(200, [expected]);
+  const changed = { ...expected, status: 'maintenance' };
   await send('patch', url).send({ status: changed.status }).expect(200, changed);
   await send('get', url).expect(200, changed);
   await send('delete', url).expect(204);
@@ -81,7 +83,7 @@ test('invalid codes, coordinates, groups, protected and unknown fields are rejec
     await send('post', path).send({ ...fields, ...input }).expect(400);
   }
   await send('get', path + '/bad').expect(400);
-  for (const input of [{}, { id: fields.id }, { $set: { name: 'Test' } }, { image: '/test' }]) {
+  for (const input of [{}, { groups: ['noise'] }, { id: fields.id }, { $set: { name: 'Test' } }, { image: '/test' }]) {
     await send('patch', url).send(input).expect(400);
   }
 });

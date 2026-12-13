@@ -1,7 +1,8 @@
 import mongoose from 'mongoose';
 import { z } from 'zod';
 
-const groups = ['air', 'climate', 'water', 'noise'];
+import { groups, initialSensors, Sensor, presentSensor } from '../sensors/model.js';
+
 const statuses = ['active', 'maintenance', 'offline'];
 const pattern = /^[A-Z]{2}-[A-Z]{2}-\d{3}$/;
 export const stationId = z.string().regex(pattern);
@@ -16,7 +17,7 @@ const editable = z.strictObject({
   status: z.enum(statuses),
 });
 export const createStation = editable.extend({ id: stationId });
-export const updateStation = editable.partial().refine(fields => Object.keys(fields).length > 0);
+export const updateStation = editable.omit({ groups: true }).partial().refine(fields => Object.keys(fields).length > 0);
 
 // Use the existing station code as MongoDB's unique, immutable primary key.
 const schema = new mongoose.Schema({
@@ -26,10 +27,8 @@ const schema = new mongoose.Schema({
   setting: { type: String, required: true, maxlength: 180 },
   lat: { type: Number, min: -90, max: 90, required: true },
   lng: { type: Number, min: -180, max: 180, required: true },
-  groups: {
-    type: [{ type: String, enum: groups }], required: true,
-    validate: values => values.length > 0 && new Set(values).size === values.length,
-  },
+  // Legacy field only. New stations derive monitored groups from sensors.
+  groups: { type: [String], enum: groups, default: undefined },
   status: { type: String, enum: statuses, required: true },
   installed: { type: String, required: true },
   image: { type: String, required: true },
@@ -45,24 +44,49 @@ const schema = new mongoose.Schema({
 export const Station = mongoose.model('MonitoringStation', schema);
 
 export function presentStation(record) {
-  const { _id, name, area, setting, lat, lng, groups, status, installed,
+  const { _id, name, area, setting, lat, lng, status, installed,
     image, imageAlt, note, offlineDays, profile } = record;
-  return { id: _id, name, area, setting, lat, lng, groups, status, installed,
+  const sensors = record.sensors.map(presentSensor);
+  const groups = sensors.filter(sensor => sensor.enabled).map(sensor => sensor.group);
+  return { id: _id, name, area, setting, lat, lng, groups, sensors, status, installed,
     image, imageAlt, note, offlineDays, profile };
 }
 
+// One query returns the network and its sensors, including paused sensors.
+function joinedStations(filter) {
+  return Station.aggregate([
+    { $match: filter },
+    { $sort: { createdAt: 1, _id: 1 } },
+    { $lookup: {
+      from: Sensor.collection.name, localField: '_id', foreignField: 'stationId',
+      pipeline: [{ $sort: { _id: 1 } }], as: 'sensors',
+    } },
+  ]);
+}
+
+export async function insertStation(fields, selected, session) {
+  const record = await new Station(fields).save({ session });
+  const sensors = await Sensor.insertMany(initialSensors(record._id, selected), { session });
+  return { ...record.toObject(), sensors };
+}
+
 export const mongoStations = {
-  list: () => Station.find().sort({ createdAt: 1, _id: 1 }).lean(),
-  get: id => Station.findById(id).lean(),
-  create: ({ id, ...data }) => Station.create({
+  list: () => joinedStations({}),
+  get: async id => (await joinedStations({ _id: id }))[0],
+  create: ({ id, groups, ...data }) => mongoose.connection.transaction(session => insertStation({
     _id: id, ...data, installed: new Date().toISOString().slice(0, 10),
-    image: data.groups.includes('water') ? '/images/st-lake.jpg' : '/images/st-park.jpg',
+    image: groups.includes('water') ? '/images/st-lake.jpg' : '/images/st-park.jpg',
     imageAlt: 'Representative photo of the monitoring area',
-  }),
-  update(id, data) {
+  }, groups, session)),
+  async update(id, data) {
     const changes = { $set: data };
     if (data.status === 'active') changes.$unset = { note: 1, offlineDays: 1 };
-    return Station.findByIdAndUpdate(id, changes, { returnDocument: 'after', runValidators: true }).lean();
+    const result = await Station.updateOne({ _id: id }, changes, { runValidators: true });
+    return result.matchedCount ? mongoStations.get(id) : null;
   },
-  remove: id => Station.findByIdAndDelete(id).lean(),
+  remove: id => mongoose.connection.transaction(async session => {
+    const station = await Station.findByIdAndDelete(id, { session }).lean();
+    if (station) await Sensor.deleteMany({ stationId: id }, { session });
+    return station;
+  }),
 };

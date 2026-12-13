@@ -1,3 +1,4 @@
+import StationSensors from '../components/StationSensors';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -71,10 +72,13 @@ function StationDetail({ station, onClose, onEdit, onDelete, onStatus, canManage
 
         <p className="mb-2 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">Parameters monitored</p>
         <div className="flex flex-wrap gap-1.5">
+          {!station.groups.length && <span className="text-xs text-ink-muted">No enabled sensors</span>}
           {station.groups.map((g) => (
             <span key={g} className="rounded-md bg-sage-light px-2 py-1 text-[12px] font-medium text-forest">{PARAMETER_GROUPS[g].label}</span>
           ))}
         </div>
+
+        <StationSensors key={station.id} station={station} canManage={canManage} />
 
         <p className="mb-2 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">
           Latest readings {station.status === 'offline' && r ? `(last known, ${timeAgo(r.ts)})` : ''}
@@ -271,6 +275,7 @@ export default function Locations() {
                           </td>
                           <td>
                             <div className="flex gap-1">
+                              {!s.groups.length && <span className="text-xs text-ink-muted">None enabled</span>}
                               {s.groups.map((g) => (
                                 <span key={g} className="rounded bg-sage-light px-1.5 py-0.5 text-[11px] font-medium text-forest">{PARAMETER_GROUPS[g].short}</span>
                               ))}
@@ -336,7 +341,7 @@ export default function Locations() {
         danger
         title="Remove station?"
         confirmLabel="Remove station"
-        message={`${selected?.name} (${selected?.id}) will be deleted for all users. This cannot be undone here.`}
+        message={`${selected?.name} (${selected?.id}) and all its sensors will be deleted for all users. This cannot be undone here.`}
         onConfirm={() => runAction(async () => {
           const name = selected.name;
           await removeStation(selected.id);

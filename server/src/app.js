@@ -1,10 +1,11 @@
+import { sensorRouter } from './sensors/routes.js';
 import { stationRouter } from './stations/routes.js';
 import { authRouter } from './auth/routes.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady, auth, stations }) {
+export function createApp({ clientOrigin, databaseReady, auth, stations, sensors }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -38,6 +39,7 @@ export function createApp({ clientOrigin, databaseReady, auth, stations }) {
       }
       next();
     }, authRouter(auth));
+    if (sensors) app.use('/api/sensors', sensorRouter(auth, sensors));
     if (stations) app.use('/api/stations', stationRouter(auth, stations));
   }
 

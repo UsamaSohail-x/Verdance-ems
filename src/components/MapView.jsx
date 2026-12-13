@@ -112,7 +112,7 @@ export default function MapView({ stations: list, selectedId, onSelect, height =
                       </>
                     )}
                     <dt className="text-ink-muted">Measures</dt>
-                    <dd className="text-right font-medium">{st.groups.map((g) => PARAMETER_GROUPS[g].short).join(', ')}</dd>
+                    <dd className="text-right font-medium">{st.groups.map((g) => PARAMETER_GROUPS[g].short).join(', ') || 'None enabled'}</dd>
                     <dt className="text-ink-muted">Last update</dt>
                     <dd className="text-right font-medium">{updated ? timeAgo(updated) : 'Never'}</dd>
                   </dl>
