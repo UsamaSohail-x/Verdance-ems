@@ -2,7 +2,9 @@
 
 A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a shared network seeded with 13 simulated Greater Manchester stations.
 
-All readings are simulated. Node.js generates the latest values every 30 seconds by default. Socket.IO sends each committed sample to signed-in browsers using WebSocket transport. The dashboard shows WebSocket live when a sample arrives. Run `npm.cmd run test:socket` from the root after installing both sets of dependencies. Open Monitoring Locations and select a station to see stored history. Other historical charts, range summaries and exports still use the preview generator in `src/data/environmentalData.js`.
+All readings are simulated. The Node.js simulator generates measurements every 30 seconds by default. The server saves them to MongoDB, evaluates alert rules and sends committed batches to signed-in browsers over Socket.IO using WebSocket transport.
+
+Dashboard trends, station history, reports and CSV or JSON exports use stored observations. Periods use UTC and averages are weighted by sample counts. Collection starts when the simulator runs. A gap means no sample was recorded. The thresholds are for demonstration only.
 
 ## Features
 
@@ -25,26 +27,52 @@ The frontend keeps access tokens in memory. A refresh requires another login. Si
 
 ## Tech stack
 
-React 18, Vite 5, Tailwind CSS 3, React Router 6, Recharts 2, Leaflet with React Leaflet, and Lucide icons. Map tiles come from OpenStreetMap. Photographs are from Unsplash and are served from `public/images`.
+Express, MongoDB with Mongoose, Socket.IO, React 18, Vite 5, Tailwind CSS 3, React Router 6, Recharts 2, Leaflet with React Leaflet, and Lucide icons. Map tiles come from OpenStreetMap. Photographs are from Unsplash and are served from `public/images`.
 
 ## Getting started
 
-Use Node.js 24 LTS or another supported runtime compatible with both package files.
+These PowerShell instructions assume Node.js 26 and npm. Run commands from the repository root. Install both lockfiles on a fresh checkout.
 
-```bash
-npm install
+```powershell
+npm.cmd ci
+npm.cmd --prefix server ci
 ```
 
-```bash
-npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+Follow [API setup and private settings](server/README.md#local-setup) to configure a development database and generate the JWT secret. On a fresh verdance_dev database, run `npm.cmd --prefix server run seed:stations` once to create 13 example stations and 25 simulated sensors. See the API guide before migrating an older database.
+
+Start the API in one terminal.
+
+```powershell
+npm.cmd --prefix server start
 ```
 
-The development server runs at http://127.0.0.1:5173.
+Start Vite in a second terminal.
+
+```powershell
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open [Verdance](http://127.0.0.1:5173). Registration creates a Public Viewer. The [administrator setup](server/README.md#local-administrator-provisioning) explains how to grant management access to a development account.
+
+## Tests and continuous integration
+
+After installing both lockfiles, run the checks below without a live API or Atlas credentials. The integration command starts an isolated MongoDB replica set and may download the MongoDB executable on its first run.
+
+```powershell
+npm.cmd run lint
+npm.cmd --prefix server run lint
+npm.cmd --prefix server test
+npm.cmd test
+npm.cmd --prefix server run test:integration
+```
+
+[Verdance CI](.github/workflows/ci.yml) runs these checks and verifies the production build on pushes and pull requests to main. It can also be started manually. See [the CI notes](docs/evidence/step30-ci.md) for the local results and limits of the checks.
 
 ## Production build
 
 ```bash
 npm run build
+npm run check:build
 ```
 
 ```bash
@@ -55,7 +83,7 @@ The build is written to `dist/`.
 
 ## Hosting
 
-Keep this development version local. A deployed frontend will require a separately hosted API, HTTPS, an explicit VITE_API_URL and matching CLIENT_ORIGIN. The reading simulator still runs locally.
+The frontend needs a persistent Express and Socket.IO backend. For a hosted build, set VITE_API_URL to the public HTTPS API base ending in /api. Set CLIENT_ORIGIN on the backend to the frontend origin. Database credentials and JWT secrets belong only on the backend. The CI workflow does not deploy the application.
 
 ## Project structure
 
@@ -65,15 +93,20 @@ src/
                 AlertItem, MapView, Modal, Dropdown, DateRangePicker and more
   context/      AuthContext (JWT sessions) and AppContext (range, stations,
                 alerts, settings, notifications)
-  data/         Station display labels, alert labels and the reading generator
+  data/         Display labels and stored-reading aggregation
+  services/     API client and authenticated WebSocket connection
   layouts/      DashboardLayout and AuthLayout
   pages/        One file per route
   utils/        Formatting, AQI/WQI/noise bands, CSV export, hooks
+server/         Express API, database models, simulator and server tests
+test/           Data and WebSocket tests
+ui-tests/       React regression tests
+docs/evidence/  Development checks and limitations
 ```
 
 ## Limitations
 
-- The backend manages accounts, stations, sensors, rules and shared alerts. For a new verdance_dev database run `npm.cmd --prefix server run seed:stations`. For an existing Step 19 database stop the old API and run `npm.cmd --prefix server run migrate:sensors` before starting the new API. See server/README.md for migration details. Browser-only station edits are not imported. Historical previews, alert read flags and display preferences remain local.
+- Display preferences and alert read flags are local to the browser. Historical reports use retained measurements from sensors still in the inventory.
 - Password recovery, password changes, two-factor authentication and message delivery are disabled.
 - Station names refer to real places, but no monitoring hardware is installed there.
 

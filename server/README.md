@@ -4,7 +4,7 @@ The API manages registration, login, profile changes, revocation and shared moni
 
 ## Local setup
 
-Use a recent Node.js LTS version, preferably 24. Open PowerShell at the Verdance-Dev root. Keep the existing frontend dependencies. Run these commands only after applying the patch.
+Use Node.js 26 to match the CI workflow. Open PowerShell at the repository root. If both lockfiles are already installed, skip the dependency installation command below.
 
 ```powershell
 git check-ignore server/.env
@@ -53,6 +53,8 @@ Only the development database operator should run this command. There is no role
 The command targets only the existing viewer or administrator on verdance_dev outside production. It never creates accounts. Keep server/.env private and restrict access to the development machine. The server enforces the admin-only account count endpoint.
 
 ## Checks
+
+For all five database integration suites, run `npm.cmd --prefix server run test:integration` after installing both lockfiles. This command starts and stops a temporary local replica set and sets TEST_MONGO_PORT for the child processes. The individual commands below are for focused testing with a separate disposable instance.
 
 From the project root run each command separately. Stop at the first failure.
 
@@ -148,7 +150,7 @@ TTL indexes make raw batches eligible for removal after 48 hours and hourly summ
 
 Signed-in users can call GET /api/readings/history with sensorId, metric, from, to and optional bucket. Supply inclusive UTC dates as YYYY-MM-DD. The daily limit is 90 dates and the hourly limit is seven. Each populated bucket returns start, count, min, max and average. Daily means divide total sums by total counts. Paused sensors retain their history. Removing a sensor removes the lookup for its ID. Its stored data expires on the same schedule and is never assigned to a replacement sensor.
 
-In Monitoring Locations, select a station. Stored history shows the primary metric of each sensor. Select a one-day period for hourly values or a longer one for daily means. Refresh history requests a new snapshot. The dashboard trends, other historical charts and exports still use browser previews.
+In Monitoring Locations, select a station. Stored history shows the primary metric of each sensor. Select a one-day period for hourly values or a longer one for daily means. Refresh history requests a new snapshot. Dashboard trends, reports and exports use GET /api/readings/summary. This authenticated endpoint returns hourly totals for the current and preceding two UTC days and daily totals for earlier dates within the 190-day window. The client replaces recent totals using ?recent=1 after a new batch. Missing observations are not backfilled.
 
 Run node --test server/test/history.test.js for focused tests. For the separate integration check, set TEST_MONGO_PORT to a disposable local MongoDB replica set port and run npm.cmd --prefix server run test:history. The script creates and removes its own random test database.
 
