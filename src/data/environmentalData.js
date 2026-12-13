@@ -140,6 +140,7 @@ function readingFor(st, date, hour = null) {
 }
 
 function isDropped(st, date, hourTs = null) {
+  if (st.installed && isoDate(date) < st.installed) return true;
   const now = Date.now();
   if (st.status === 'offline') {
     const cutoff = now - (st.offlineDays ?? 1) * 86400000;
@@ -154,7 +155,7 @@ function isDropped(st, date, hourTs = null) {
 const dailyCache = new Map();
 
 export function dailySeries(st) {
-  const key = `${st.id}|${st.status}|${st.groups.join(',')}`;
+  const key = `${st.id}|${st.installed}|${st.status}|${st.groups.join(',')}`;
   if (dailyCache.has(key)) return dailyCache.get(key);
   const rows = [];
   for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
@@ -169,7 +170,7 @@ export function dailySeries(st) {
 const hourlyCache = new Map();
 
 export function hourlySeries(st) {
-  const key = `${st.id}|${st.status}|${st.groups.join(',')}`;
+  const key = `${st.id}|${st.installed}|${st.status}|${st.groups.join(',')}`;
   if (hourlyCache.has(key)) return hourlyCache.get(key);
   const now = new Date();
   now.setMinutes(0, 0, 0);

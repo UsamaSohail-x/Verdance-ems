@@ -36,7 +36,7 @@ export default function DashboardLayout() {
             <Outlet />
           </ErrorBoundary>
           <footer className="no-print mt-8 flex flex-col gap-1 border-t border-line pt-4 text-[12px] text-ink-muted sm:flex-row sm:justify-between">
-            <span>Verdance EMS · university frontend prototype · {DATA_NOTICE}</span>
+            <span>Verdance EMS · university project · {DATA_NOTICE}</span>
             <span>Map data © OpenStreetMap contributors · Photos from Unsplash</span>
           </footer>
         </main>

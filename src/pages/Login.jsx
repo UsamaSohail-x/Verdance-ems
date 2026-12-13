@@ -41,7 +41,7 @@ export default function Login() {
       imageAlt="Mist rolling over green hills and cliffs at sunrise"
       quote={
         <>
-          <p className="font-display text-[22px] font-semibold leading-snug">Air, water, climate and noise readings for 13 sites, on one screen.</p>
+          <p className="font-display text-[22px] font-semibold leading-snug">Air, water, climate and noise readings on one screen.</p>
           <p className="mt-3 text-[13.5px] text-white/75">Verdance brings station status, threshold alerts and period reports together for environmental teams.</p>
         </>
       }

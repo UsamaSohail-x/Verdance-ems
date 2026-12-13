@@ -1,9 +1,10 @@
+import { stationRouter } from './stations/routes.js';
 import { authRouter } from './auth/routes.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady, auth }) {
+export function createApp({ clientOrigin, databaseReady, auth, stations }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -37,6 +38,7 @@ export function createApp({ clientOrigin, databaseReady, auth }) {
       }
       next();
     }, authRouter(auth));
+    if (stations) app.use('/api/stations', stationRouter(auth, stations));
   }
 
   app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));

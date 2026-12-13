@@ -222,7 +222,7 @@ function StationStatus() {
         </dl>
         <p className="mb-2 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">Needs attention</p>
         {attention.length === 0 ? (
-          <p className="text-[13px] text-ink-muted">Every station is online.</p>
+          <p className="text-[13px] text-ink-muted">{stations.length ? 'Every station is online.' : 'No stations have been added.'}</p>
         ) : (
           <ul className="divide-y divide-line rounded-lg border border-line">
             {attention.map((s) => (
@@ -291,7 +291,7 @@ export default function Dashboard() {
   const noise = useNetworkMetric('noise', 'noise');
 
   const online = stations.filter((s) => s.status === 'active').length;
-  const latestTs = Math.max(...stations.map((s) => lastUpdate(s) ?? 0));
+  const latestTs = stations.reduce((latest, s) => Math.max(latest, lastUpdate(s) ?? 0), 0);
   const recentAlerts = [...alerts].sort((a, b) => b.time - a.time).slice(0, 6);
   const unreadCritical = alerts.filter((a) => a.severity === 'critical' && !a.read).length;
 

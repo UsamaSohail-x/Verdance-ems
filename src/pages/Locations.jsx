@@ -140,7 +140,7 @@ export default function Locations() {
   useDocumentTitle('Monitoring Locations');
   const { stationId } = useParams();
   const navigate = useNavigate();
-  const { stations, upsertStation, removeStation, notify } = useApp();
+  const { stations, saveStation, refreshStations, removeStation, notify } = useApp();
   const { user } = useAuth();
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('all');
@@ -148,6 +148,18 @@ export default function Locations() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function runAction(action) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      notify(error.message, 'critical');
+    } finally {
+      setBusy(false);
+    }
+  }
   const canManage = user?.role === 'Environmental Administrator';
 
   const selected = stations.find((s) => s.id === stationId) ?? null;
@@ -177,9 +189,17 @@ export default function Locations() {
         actions={
           <>
             <DemoTag />
+            <button type="button" className="btn-secondary" disabled={busy}
+              onClick={() => runAction(async () => {
+                await refreshStations();
+                notify('Station list refreshed.');
+              })}>
+              Refresh stations
+            </button>
             {canManage && (
               <button
                 type="button"
+                disabled={busy}
                 className="btn-primary"
                 onClick={() => {
                   setEditing(null);
@@ -222,9 +242,9 @@ export default function Locations() {
             {filtered.length === 0 ? (
               <EmptyState
                 icon={MapPin}
-                title="No stations match these filters"
-                description="Try a different search term or clear the status and parameter filters."
-                action={<button type="button" className="btn-secondary" onClick={clear}>Clear filters</button>}
+                title={stations.length ? 'No stations match these filters' : 'No monitoring stations yet'}
+                description={stations.length ? 'Try a different search term or clear the status and parameter filters.' : 'An administrator can add a simulated station.'}
+                action={stations.length > 0 && <button type="button" className="btn-secondary" onClick={clear}>Clear filters</button>}
               />
             ) : (
               <div className="overflow-x-auto">
@@ -274,17 +294,17 @@ export default function Locations() {
           <div className="min-w-0 xl:sticky xl:top-20 xl:self-start">
             <StationDetail
               station={selected}
-              canManage={canManage}
+              canManage={canManage && !busy}
               onClose={() => select(null)}
               onEdit={() => {
                 setEditing(selected);
                 setFormOpen(true);
               }}
               onDelete={() => setConfirm(true)}
-              onStatus={(st) => {
-                upsertStation({ id: selected.id, status: st, note: st === 'active' ? undefined : selected.note });
+              onStatus={(st) => runAction(async () => {
+                await saveStation(selected.id, { status: st });
                 notify(`${selected.name} set to ${STATUS_META[st].label.toLowerCase()}.`);
-              }}
+              })}
             />
           </div>
         ) : (
@@ -302,8 +322,9 @@ export default function Locations() {
           initial={editing}
           existingIds={stations.map((s) => s.id)}
           onClose={() => setFormOpen(false)}
-          onSave={(st) => {
-            upsertStation(st);
+          onSave={async (id, fields) => {
+            const st = await saveStation(id, fields, !editing);
+            clear();
             notify(editing ? `Saved changes to ${st.name}.` : `${st.name} added to the network.`);
             select(st.id);
           }}
@@ -315,13 +336,13 @@ export default function Locations() {
         danger
         title="Remove station?"
         confirmLabel="Remove station"
-        message={`${selected?.name} (${selected?.id}) will be removed from the map, charts and reports. You can restore the original network from Settings > Display.`}
-        onConfirm={() => {
+        message={`${selected?.name} (${selected?.id}) will be deleted for all users. This cannot be undone here.`}
+        onConfirm={() => runAction(async () => {
           const name = selected.name;
-          removeStation(selected.id);
+          await removeStation(selected.id);
           select(null);
           notify(`${name} removed.`, 'info');
-        }}
+        })}
       />
     </div>
   );

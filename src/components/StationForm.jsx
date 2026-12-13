@@ -9,6 +9,7 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
   const [form, setForm] = useState(() =>
     initial ? { ...initial, lat: String(initial.lat), lng: String(initial.lng) } : { ...EMPTY, id: nextId(existingIds) },
   );
+  const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -22,30 +23,32 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
     if (!form.area.trim()) e.area = 'Enter the area or district.';
     const lat = Number(form.lat);
     const lng = Number(form.lng);
-    if (form.lat === '' || Number.isNaN(lat) || lat < -90 || lat > 90) e.lat = 'Latitude must be between −90 and 90.';
-    if (form.lng === '' || Number.isNaN(lng) || lng < -180 || lng > 180) e.lng = 'Longitude must be between −180 and 180.';
+    if (form.lat.trim() === '' || Number.isNaN(lat) || lat < -90 || lat > 90) e.lat = 'Latitude must be between −90 and 90.';
+    if (form.lng.trim() === '' || Number.isNaN(lng) || lng < -180 || lng > 180) e.lng = 'Longitude must be between −180 and 180.';
     if (!form.groups.length) e.groups = 'Select at least one parameter group.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
 
-  const submit = (ev) => {
+  const submit = async (ev) => {
     ev.preventDefault();
-    if (!validate()) return;
-    onSave({
-      ...initial,
-      ...form,
-      name: form.name.trim(),
-      area: form.area.trim(),
-      setting: form.setting.trim() || 'Not specified',
-      lat: Number(form.lat),
-      lng: Number(form.lng),
-      installed: initial?.installed ?? new Date().toISOString().slice(0, 10),
-      image: initial?.image ?? (form.groups.includes('water') ? '/images/st-lake.jpg' : '/images/st-park.jpg'),
-      imageAlt: initial?.imageAlt ?? 'Representative photo of the monitoring area',
-      profile: initial?.profile ?? {},
-    });
-    onClose();
+    if (saving || !validate()) return;
+    setSaving(true);
+    try {
+      await onSave(form.id, {
+        name: form.name.trim(),
+        area: form.area.trim(),
+        setting: form.setting.trim() || 'Not specified',
+        lat: Number(form.lat),
+        lng: Number(form.lng),
+        groups: form.groups,
+        status: form.status,
+      });
+      onClose();
+    } catch (error) {
+      setErrors({ submit: error.message });
+      setSaving(false);
+    }
   };
 
   const field = (k, label, props = {}) => (
@@ -59,22 +62,22 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={saving ? () => {} : onClose}
       title={editing ? `Edit ${initial.name}` : 'Add monitoring station'}
-      description="Station records are stored in this browser for the demo. New stations start reporting simulated data straight away."
+      description="Station changes are shared with all users. These sites and readings are simulated."
       size="lg"
       footer={
         <>
-          <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" form="station-form" className="btn-primary">{editing ? 'Save changes' : 'Add station'}</button>
+          <button type="button" className="btn-secondary" disabled={saving} onClick={onClose}>Cancel</button>
+          <button type="submit" form="station-form" disabled={saving} className="btn-primary">{saving ? 'Saving…' : editing ? 'Save changes' : 'Add station'}</button>
         </>
       }
     >
       <form id="station-form" onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         {field('id', 'Station ID', { disabled: editing, placeholder: 'VD-AQ-110' })}
-        {field('name', 'Station name', { placeholder: 'e.g. Castlefield Basin' })}
-        {field('area', 'Area or district', { placeholder: 'e.g. Castlefield' })}
-        {field('setting', 'Site description', { placeholder: 'e.g. Roadside, 2 m inlet height' })}
+        {field('name', 'Station name', { maxLength: 100, placeholder: 'e.g. Castlefield Basin' })}
+        {field('area', 'Area or district', { maxLength: 100, placeholder: 'e.g. Castlefield' })}
+        {field('setting', 'Site description', { maxLength: 180, placeholder: 'e.g. Roadside, 2 m inlet height' })}
         {field('lat', 'Latitude', { inputMode: 'decimal', placeholder: '53.4794' })}
         {field('lng', 'Longitude', { inputMode: 'decimal', placeholder: '-2.2453' })}
         <fieldset className="sm:col-span-2">
@@ -100,13 +103,16 @@ export default function StationForm({ open, onClose, onSave, initial, existingId
             ))}
           </div>
         </fieldset>
+        {errors.submit && <p role="alert" className="field-error sm:col-span-2">{errors.submit}</p>}
       </form>
     </Modal>
   );
 }
 
 function nextId(ids) {
-  const nums = ids.map((i) => Number(i.split('-')[2])).filter((n) => n < 200);
-  const n = Math.max(100, ...nums) + 1;
-  return `VD-AQ-${n}`;
+  for (let n = 110; n <= 999; n++) {
+    const id = 'VD-AQ-' + n;
+    if (!ids.includes(id)) return id;
+  }
+  return '';
 }

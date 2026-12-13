@@ -8,6 +8,7 @@
   },
   "scripts": {
     "init:secret": "node scripts/init-secret.js",
+    "seed:stations": "node scripts/seed-stations.js",
     "admin": "node scripts/admin.js",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",

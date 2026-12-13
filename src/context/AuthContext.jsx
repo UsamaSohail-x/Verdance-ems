@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { accountRequest } from '../services/api';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { apiRequest } from '../services/api';
 import { remove } from '../utils/storage';
 
 const AuthContext = createContext(null);
@@ -26,7 +26,7 @@ export function AuthProvider({ children }) {
 
   async function signIn(path, body) {
     try {
-      const next = await accountRequest(path, { method: 'POST', body });
+      const next = await apiRequest(path, { method: 'POST', body });
       setNotice('');
       setSession(next);
       return { ok: true };
@@ -35,34 +35,42 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function updateProfile(body) {
+  const token = session?.token;
+  const request = useCallback(async (path, options = {}) => {
     try {
-      const user = await accountRequest('/me', { method: 'PATCH', token: session.token, body });
-      setSession(current => current?.token === session.token ? { ...current, user } : current);
-      return { ok: true };
+      return await apiRequest(path, { ...options, token });
     } catch (error) {
       if (error.status === 401) {
-        setSession(current => current?.token === session.token ? null : current);
+        setSession(current => current?.token === token ? null : current);
         setNotice('Please sign in again.');
       }
+      throw error;
+    }
+  }, [token]);
+
+  async function updateProfile(body) {
+    try {
+      const user = await request('/me', { method: 'PATCH', body });
+      setSession(current => current?.token === token ? { ...current, user } : current);
+      return { ok: true };
+    } catch (error) {
       return { ok: false, error: error.message };
     }
   }
 
   async function logout() {
-    const token = session?.token;
     setSession(null);
     setNotice('');
     if (!token) return;
     try {
-      await accountRequest('/auth/logout', { method: 'POST', token });
+      await apiRequest('/auth/logout', { method: 'POST', token });
     } catch {
       setNotice('Signed out here. Sign-out on other devices could not be confirmed.');
     }
   }
 
   const value = {
-    user: session?.user ?? null, notice, logout, updateProfile,
+    user: session?.user ?? null, notice, logout, updateProfile, request,
     login: (email, password) => signIn('/auth/login', { email, password }),
     register: ({ name, email, password, organisation }) =>
       signIn('/auth/register', { name, email, password, organisation }),

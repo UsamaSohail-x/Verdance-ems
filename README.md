@@ -1,6 +1,6 @@
 # Verdance: Environmental Monitoring System
 
-A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a network of 13 stations in Greater Manchester. It was built as a university project.
+A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a shared network seeded with 13 simulated Greater Manchester stations.
 
 All readings are simulated. A seeded generator in `src/data/environmentalData.js` produces them in the browser, so values are stable between reloads but are not measurements from real sensors. The interface labels this on every page.
 
@@ -55,7 +55,7 @@ The build is written to `dist/`.
 
 ## Hosting
 
-Keep this development version local. A deployed frontend will require a separately hosted API, HTTPS, an explicit VITE_API_URL and matching CLIENT_ORIGIN. The monitoring data still runs locally.
+Keep this development version local. A deployed frontend will require a separately hosted API, HTTPS, an explicit VITE_API_URL and matching CLIENT_ORIGIN. The reading simulator still runs locally.
 
 ## Project structure
 
@@ -65,7 +65,7 @@ src/
                 AlertItem, MapView, Modal, Dropdown, DateRangePicker and more
   context/      AuthContext (JWT sessions) and AppContext (range, stations,
                 alerts, settings, notifications)
-  data/         Station list, alert seed data and the reading generator
+  data/         Station display labels, alert seed data and the reading generator
   layouts/      DashboardLayout and AuthLayout
   pages/        One file per route
   utils/        Formatting, AQI/WQI/noise bands, CSV export, hooks
@@ -73,7 +73,7 @@ src/
 
 ## Limitations
 
-- The backend manages accounts. Station edits, readings, alert read flags and display preferences remain local to each browser account for now.
+- The backend manages accounts and shared stations. Run `npm.cmd --prefix server run seed:stations` once after configuring verdance_dev. Browser-only station edits are not imported. Readings, alert read flags and display preferences remain local.
 - Password recovery, password changes, two-factor authentication and message delivery are disabled.
 - Station names refer to real places, but no monitoring hardware is installed there.
 

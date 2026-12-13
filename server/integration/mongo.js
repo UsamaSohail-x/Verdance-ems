@@ -1,3 +1,5 @@
+import { seedStations } from '../src/stations/seed.js';
+import { mongoStations } from '../src/stations/model.js';
 // Run with a disposable local MongoDB only. This script never loads server/.env.
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -14,6 +16,7 @@ const url = 'mongodb://127.0.0.1:' + port + '/' + dbName;
 const connect = () => mongoose.connect(url, { autoIndex: false, serverSelectionTimeoutMS: 4000 });
 const account = { name: 'Example User', email: 'test@example.org', password: randomBytes(20).toString('hex') };
 const api = request(createApp({
+  stations: mongoStations,
   clientOrigin: 'http://127.0.0.1:5173', databaseReady: async () => true,
   auth: { users: mongoUsers, secret: randomBytes(32).toString('hex') },
 }));
@@ -42,11 +45,37 @@ try {
   const count = token => api.get('/api/admin/account-count').auth(token, { type: 'bearer' });
   const oldToken = await signIn();
   await count(oldToken).expect(403);
+  const base = '/api/stations';
+  const read = (path, token) => api.get(path).auth(token, { type: 'bearer' });
+  assert.equal(await seedStations(), 13);
+  const list = await read(base, oldToken).expect(200);
+  assert.equal(list.body.length, 13);
+  await api.delete(base + '/VD-AQ-101').auth(oldToken, { type: 'bearer' }).expect(403);
   assert.equal(await changeAdminRole(grant), 'changed');
   assert.equal(await changeAdminRole(grant), 'unchanged');
   await count(oldToken).expect(401);
   const adminToken = await signIn();
   await count(adminToken).expect(200, { count: 1 });
+  const admin = (method, path) => api[method](path).auth(adminToken, { type: 'bearer' });
+  const original = base + '/VD-AQ-101';
+  await admin('patch', original).send({ name: 'Edited Piccadilly' }).expect(200);
+  const sample = { id: 'VD-AQ-110', name: 'Test Station', area: 'Test area', setting: 'Park',
+    lat: 53.48, lng: -2.24, status: 'active', groups: ['air'] };
+  const path = base + '/' + sample.id;
+  await admin('post', base).send(sample).expect(201);
+  await admin('post', base).send(sample).expect(409);
+  await admin('patch', path).send({ status: 'maintenance', groups: ['climate'] }).expect(200);
+  assert.equal(await seedStations(), 0);
+  await mongoose.disconnect();
+  await connect();
+  assert.equal((await read(original, adminToken).expect(200)).body.name, 'Edited Piccadilly');
+  const changed = (await read(path, adminToken).expect(200)).body;
+  assert.equal(changed.status, 'maintenance');
+  assert.deepEqual(changed.groups, ['climate']);
+  await admin('delete', path).expect(204);
+  await read(path, adminToken).expect(404);
+  assert.equal((await read(base, adminToken).expect(200)).body.length, 13);
+  console.log('PASS: station seed, viewer permissions, CRUD, unique codes, repeat seed and persistence after reconnect.');
   assert.equal(await changeAdminRole({ ...grant, action: 'revoke', confirm: async () => 'REVOKE' }), 'changed');
   await count(adminToken).expect(401);
   await count(await signIn()).expect(403);

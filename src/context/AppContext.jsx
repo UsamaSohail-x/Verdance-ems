@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { stations as seedStations } from '../data/monitoringStations';
+import { useAuth } from './AuthContext';
+import { ErrorState, PageSkeleton } from '../components/Feedback';
 import { initialAlerts } from '../data/alerts';
 import { load, save } from '../utils/storage';
 import { fmtNum, toFahrenheit } from '../utils/format';
@@ -18,7 +19,20 @@ export function AppProvider({ children, userId }) {
   const key = (name) => `verdance.${userId}.${name}`;
   const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(key('settings'), {}) }));
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
-  const [stations, setStations] = useState(() => load(key('stations'), null) ?? seedStations);
+  const { request } = useAuth();
+  const [stations, setStations] = useState(null);
+  const [stationError, setStationError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    request('/stations').then(list => {
+      if (active) setStations(list);
+    }).catch(error => {
+      if (active) setStationError(error.message);
+    });
+    return () => { active = false; };
+  }, [request, attempt]);
+
   const [alerts, setAlerts] = useState(() => {
     const readIds = load(key('alertsRead'), null);
     const list = initialAlerts();
@@ -28,7 +42,6 @@ export function AppProvider({ children, userId }) {
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => save(key('settings'), settings), [settings]);
-  useEffect(() => save(key('stations'), stations), [stations]);
   useEffect(() => {
     save(key('alertsRead'), Object.fromEntries(alerts.map((a) => [a.id, a.read])));
   }, [alerts]);
@@ -54,17 +67,24 @@ export function AppProvider({ children, userId }) {
 
   const dismissAlert = useCallback((id) => setAlerts((list) => list.filter((a) => a.id !== id)), []);
 
-  const upsertStation = useCallback((station) => {
-    setStations((list) => {
-      const i = list.findIndex((s) => s.id === station.id);
-      if (i === -1) return [...list, station];
-      const next = [...list];
-      next[i] = { ...list[i], ...station };
-      return next;
-    });
-  }, []);
+  const refreshStations = useCallback(async () => {
+    setStations(await request('/stations'));
+  }, [request]);
 
-  const removeStation = useCallback((id) => setStations((list) => list.filter((s) => s.id !== id)), []);
+  const saveStation = useCallback(async (id, fields, creating = false) => {
+    const saved = creating
+      ? await request('/stations', { method: 'POST', body: { id, ...fields } })
+      : await request('/stations/' + id, { method: 'PATCH', body: fields });
+    setStations(list => list.some(st => st.id === id)
+      ? list.map(st => st.id === id ? saved : st)
+      : [...list, saved]);
+    return saved;
+  }, [request]);
+
+  const removeStation = useCallback(async id => {
+    await request('/stations/' + id, { method: 'DELETE' });
+    setStations(list => list.filter(st => st.id !== id));
+  }, [request]);
 
   // Temperature helpers that respect the user's unit preference.
   const temp = useMemo(() => {
@@ -86,7 +106,8 @@ export function AppProvider({ children, userId }) {
       range,
       setRange,
       stations,
-      upsertStation,
+      refreshStations,
+      saveStation,
       removeStation,
       alerts,
       unreadCount,
@@ -98,9 +119,14 @@ export function AppProvider({ children, userId }) {
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, upsertStation, removeStation, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, refreshStations, saveStation, removeStation, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
   );
 
+  if (stationError) {
+    return <ErrorState title="Could not load monitoring stations" description={stationError}
+      onRetry={() => { setStationError(''); setAttempt(n => n + 1); }} />;
+  }
+  if (!stations) return <PageSkeleton full />;
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

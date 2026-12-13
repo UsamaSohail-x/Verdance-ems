@@ -1,6 +1,6 @@
-# Verdance account API
+# Verdance API
 
-The API manages registration, login, profile changes and revocation. Environmental monitoring is still the local simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
+The API manages registration, login, profile changes, revocation and shared monitoring stations. Readings still use the browser simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
 
 ## Local setup
 
@@ -83,3 +83,21 @@ Keep a redacted record of date, revision, Node version, test totals, build outco
 ## Why these files are separate
 
 src/app.js creates the Express application so HTTP tests can run without connecting to Atlas. src/index.js starts the HTTP server and manages database retries and shutdown. src/config.js validates the server settings. src/readiness.js performs the ping. scripts/check-live.js tests local HTTP and the allowed-origin response. The client check verifies actual browser behaviour. The HTTP server can later host Socket.IO without running a second API process.
+
+## Monitoring stations
+
+From the project root, after configuring the development database, run `npm.cmd --prefix server run seed:stations`. The script accepts only verdance_dev outside production. It inserts missing examples in monitoringstations, leaving existing IDs untouched. Rerunning it restores deleted examples. It never clears the collection. A station code such as VD-AQ-101 serves as the unique MongoDB _id and the browser receives it as id.
+
+All routes require a current bearer token. Any signed-in user can read the network. The API checks the user's current administrator role for each write.
+
+| Method and path | Result |
+| --- | --- |
+| GET /api/stations | Shared list |
+| GET /api/stations/:id | One station |
+| POST /api/stations | Create with id, name, area, setting, lat, lng, groups and status |
+| PATCH /api/stations/:id | Change one or more editable fields, keeping the code fixed |
+| DELETE /api/stations/:id | Remove the shared record after confirmation in the interface |
+
+Use Refresh stations in Monitoring Locations to retrieve another session's changes. An administrator editing an older copy can overwrite changes to the same fields. Resolve this by refreshing before editing. The API rejects unknown properties, duplicate groups, out-of-range coordinates and invalid station codes. Duplicate codes return 409.
+
+The database currently stores group labels and optional simulation parameters for each station. Sensor records, stored readings, automatic alerts and live broadcasts are separate development steps.

@@ -1,3 +1,4 @@
+import { mongoStations } from './stations/model.js';
 import { mongoUsers, User } from './auth/users.js';
 import { readJwtSecret } from './auth/session.js';
 import { createServer } from 'node:http';
@@ -20,6 +21,7 @@ try {
 mongoose.set('bufferCommands', false);
 let indexesReady = false;
 const app = createApp({
+  stations: mongoStations,
   auth: {
     users: mongoUsers,
     secret: config.secret,
