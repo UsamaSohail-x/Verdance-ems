@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client';
 
-export function connectReadings(origin, token, { onStatus, onBatch, onExpired }, createSocket = io) {
+export function connectReadings(origin, token, { onStatus, onBatch, onExpired, onAlertsChanged }, createSocket = io) {
   const socket = createSocket(origin, {
     auth: { token },
     transports: ['websocket'],
@@ -38,6 +38,7 @@ export function connectReadings(origin, token, { onStatus, onBatch, onExpired },
   socket.on('connect', () => {
     clearTimeout(retry);
     onStatus('waiting');
+    onAlertsChanged?.();
   });
   socket.on('connect_error', error => {
     if (error.message === 'Unauthorised') expire();
@@ -45,6 +46,7 @@ export function connectReadings(origin, token, { onStatus, onBatch, onExpired },
   });
   socket.on('disconnect', disconnected);
   socket.on('session:expired', expire);
+  socket.on('alerts:changed', () => onAlertsChanged?.());
   socket.on('readings:unavailable', () => onStatus('waiting'));
   socket.on('readings:batch', batch => {
     if (batch?.simulated !== true || !Array.isArray(batch.readings) ||

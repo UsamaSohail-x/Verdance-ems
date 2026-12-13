@@ -2,7 +2,7 @@ import { useLatestReadings } from '../utils/useLatestReadings';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { ErrorState, PageSkeleton } from '../components/Feedback';
-import { initialAlerts } from '../data/alerts';
+import { useAlerts } from '../utils/useAlerts';
 import { load, save } from '../utils/storage';
 import { fmtNum, toFahrenheit } from '../utils/format';
 
@@ -22,7 +22,6 @@ export function AppProvider({ children, userId }) {
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
   const { request, token, expireSession } = useAuth();
   const [records, setStations] = useState(null);
-  const { stations, message: readingMessage, streamStatus } = useLatestReadings(records, token, expireSession);
   const [stationError, setStationError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -35,19 +34,9 @@ export function AppProvider({ children, userId }) {
     return () => { active = false; };
   }, [request, attempt]);
 
-  const [alerts, setAlerts] = useState(() => {
-    const readIds = load(key('alertsRead'), null);
-    const list = initialAlerts();
-    if (!readIds) return list;
-    return list.map((a) => ({ ...a, read: readIds[a.id] ?? a.read }));
-  });
   const [toasts, setToasts] = useState([]);
 
   useEffect(() => save(key('settings'), settings), [settings]);
-  useEffect(() => {
-    save(key('alertsRead'), Object.fromEntries(alerts.map((a) => [a.id, a.read])));
-  }, [alerts]);
-
   const notify = useCallback((message, tone = 'good') => {
     const id = Math.random().toString(36).slice(2);
     setToasts((t) => [...t, { id, message, tone }]);
@@ -58,16 +47,10 @@ export function AppProvider({ children, userId }) {
 
   const updateSettings = useCallback((patch) => setSettings((s) => ({ ...s, ...patch })), []);
 
-  const setAlertRead = useCallback((id, read) => {
-    setAlerts((list) => list.map((a) => (a.id === id ? { ...a, read } : a)));
-  }, []);
-
-  const markAllRead = useCallback((ids) => {
-    const set = ids ? new Set(ids) : null;
-    setAlerts((list) => list.map((a) => (!set || set.has(a.id) ? { ...a, read: true } : a)));
-  }, []);
-
-  const dismissAlert = useCallback((id) => setAlerts((list) => list.filter((a) => a.id !== id)), []);
+  const { alerts, alertError, loadingAlerts, refreshAlerts, acknowledgeAlert, setAlertRead, markAllRead } =
+    useAlerts(request, userId, notify);
+  const { stations, message: readingMessage, streamStatus } =
+    useLatestReadings(records, token, expireSession, refreshAlerts);
 
   const refreshStations = useCallback(async () => {
     setStations(await request('/stations'));
@@ -131,13 +114,16 @@ export function AppProvider({ children, userId }) {
       unreadCount,
       setAlertRead,
       markAllRead,
-      dismissAlert,
+      alertError,
+      loadingAlerts,
+      refreshAlerts,
+      acknowledgeAlert,
       toasts,
       notify,
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, readingMessage, streamStatus, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, readingMessage, streamStatus, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, alertError, loadingAlerts, refreshAlerts, acknowledgeAlert, toasts, notify, dismissToast, temp],
   );
 
   if (stationError) {

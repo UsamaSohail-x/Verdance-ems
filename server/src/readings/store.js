@@ -1,3 +1,4 @@
+import { evaluateAlerts } from '../alerts/evaluate.js';
 import mongoose from 'mongoose';
 import { validValues } from '../simulation/simulator.js';
 
@@ -76,6 +77,7 @@ export async function persistBatch(batch) {
     if (ids.length) {
       await ReadingHour.collection.bulkWrite(doc.readings.map(row => hourlyChange(row, hour)), { session });
     }
-    return batch;
+    const changed = await evaluateAlerts(doc.readings, doc.sampledAt, session);
+    return changed ? { ...batch, alertsChanged: true } : batch;
   });
 }

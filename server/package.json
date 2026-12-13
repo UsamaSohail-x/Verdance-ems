@@ -15,6 +15,7 @@
     "dev": "node --watch src/index.js",
     "lint": "eslint src test scripts integration",
     "test": "node --test",
+    "test:alerts": "node integration/alerts.js",
     "test:history": "node integration/history.js",
     "test:rules": "node integration/rules.js",
     "test:mongo": "node integration/mongo.js",

@@ -46,7 +46,14 @@ export function attachStream(server, { auth, clientOrigin, simulator }) {
       io.emit('readings:unavailable');
       return;
     }
-    // Recheck the account version once per connected account per sample.
+    await deliver(socket => {
+      socket.emit('readings:batch', batch);
+      if (batch.alertsChanged) socket.emit('alerts:changed');
+    });
+  }
+
+  async function deliver(send) {
+    // Recheck the account version once per connected account per event.
     // A logout, role change or account removal invalidates existing sockets.
     const accounts = new Map();
     for (const socket of io.of('/').sockets.values()) {
@@ -67,11 +74,15 @@ export function attachStream(server, { auth, clientOrigin, simulator }) {
         if (!user || user.authVersion !== socket.data.version || socket.data.expiresAt <= Date.now()) {
           expire(socket);
         } else {
-          socket.emit('readings:batch', batch);
+          send(socket);
         }
       }
     }));
   }
 
-  return { publish, close: () => io.close() };
+  return {
+    publish,
+    alertsChanged: () => deliver(socket => socket.emit('alerts:changed')),
+    close: () => io.close(),
+  };
 }

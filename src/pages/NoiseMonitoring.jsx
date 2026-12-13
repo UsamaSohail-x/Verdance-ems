@@ -182,7 +182,7 @@ export default function NoiseMonitoring() {
         <ChartCard className="lg:col-span-2" title="Noise stations" subtitle="Latest and period values" bodyClassName="!px-0 !pb-0">
           <DataTable columns={columns} rows={rows} initialSort={{ key: 'avg', dir: 'desc' }} caption="Noise monitoring stations" />
         </ChartCard>
-        <ChartCard title="High-noise alerts" subtitle={`${noiseAlerts.length} in the alert log`} actions={<Link to="/alerts?category=noise" className="btn-ghost btn-sm">Open log</Link>} bodyClassName="!px-0 !pb-0">
+        <ChartCard title="Noise alerts" subtitle={`${noiseAlerts.length} in the alert log`} actions={<Link to="/alerts?category=noise" className="btn-ghost btn-sm">Open log</Link>} bodyClassName="!px-0 !pb-0">
           {noiseAlerts.length ? (
             <ul className="divide-y divide-line">
               {noiseAlerts.map((a) => (

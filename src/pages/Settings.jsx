@@ -142,7 +142,7 @@ function NotificationsTab() {
   const { settings, updateSettings, notify } = useApp();
   return (
     <div className="space-y-4">
-      <Section title="Shared alert rules" description="Demonstration thresholds only. Rules are saved in MongoDB. Automatic alert generation is not connected yet.">
+      <Section title="Shared alert rules" description="Enabled rules check each new simulated sample. These demonstration thresholds are not official safety standards.">
         <AlertRules />
       </Section>
       <Section title="Delivery channels" description="Only simulated in-app alerts are available. Email, SMS and scheduled digests are disabled." />

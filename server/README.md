@@ -122,7 +122,7 @@ In Monitoring Locations, select a station and choose Manage sensors or View sens
 
 ## Shared alert rules
 
-Open Settings > Notifications. Signed-in users can read the shared rules and administrators can add, edit, pause, resume or remove them. Existing display thresholds are personal. Shared thresholds are simulation settings only. The current sample alert feed is independent of the rules.
+Open Settings > Notifications. Signed-in users can read the shared rules and administrators can add, edit, pause, resume or remove them. Existing display thresholds are personal. Shared thresholds are simulation settings only. The simulator checks enabled rules on each new batch.
 
 GET /api/alert-rules returns rules and the supported metrics and input ranges per sensor category. GET /api/alert-rules/:id retrieves a rule. POST accepts sensorId, metric, operator (gt or lt), threshold, severity (info, warning or critical) and enabled. PATCH by ID can change the comparison, threshold, severity or enabled state. DELETE by ID removes the rule.
 
@@ -138,7 +138,7 @@ GET /api/readings/latest requires a bearer token. It serves one shared batch wit
 
 Signed-in clients receive each committed batch over Socket.IO. They match each row to its configured sensor and display the actual sample timestamp. Refresh stations retrieves configuration edits made in another session. The simulator uses the existing seeded formulas with UTC weather and a separate random stream for each sensor. The indices are demonstration values only.
 
-The latest snapshot is exposed only after the database transaction commits. The API serves this snapshot from memory. Automatic evaluation of shared rules remains future work.
+The latest snapshot is exposed only after the database transaction commits. The API serves this snapshot from memory. The same transaction evaluates enabled rules and records alert changes.
 
 ## Stored history
 
@@ -161,3 +161,15 @@ Only WebSocket transport is enabled. The existing in-memory JWT is passed in the
 On connection, a client receives the latest available committed batch. A successful capture sends readings:batch. A failed capture sends readings:unavailable and the UI clears stale values. After a transport interruption the client reconnects and receives the newest snapshot. It does not replay every missed event. Stored history still uses HTTP. Use one backend process while the simulator and socket connections are local to one process.
 
 Run npm.cmd run test:socket at the project root. To check the UI, sign in with different accounts in two browser sessions and compare the Server sample timestamps and recent readings. Stop the API briefly, restart it and check that both dashboards reconnect within the session lifetime. No page refresh should be needed.
+
+## Automatic simulated alerts
+
+An enabled rule checks its own sensor and metric. Above and below are strict comparisons. The first breach opens a document in alerts. A unique partial index allows one open alert per rule. The opening value and threshold remain fixed in the log. Acknowledging an alert records the administrator and time without closing it. The next valid reading within the threshold closes it. A subsequent breach opens a new incident.
+
+Without a measurement, an open alert stays open. When a rule is paused, removed or edited, the next new batch retires the previous condition. A revised rule that is already exceeded may then open a new alert. Closed records expire after approximately 190 days.
+
+GET /api/alerts requires authentication and returns all ongoing incidents plus up to 200 closed records ordered by opening time. PATCH /api/alerts/:id/acknowledge requires administrator privileges. No alert deletion endpoint is exposed. The read and unread controls affect only this account in this browser. They have no effect on the shared lifecycle.
+
+After commit, alerts:changed tells authorised WebSocket clients to fetch the authenticated log. Clients also fetch it on reconnection. The alert feed starts empty until a configured demonstration rule is exceeded. No email or SMS is sent.
+
+Run node --test server/test/alerts.test.js for the focused tests. For the separate integration test, install dependencies in both directories, set TEST_MONGO_PORT to a disposable local replica set port and run npm.cmd --prefix server run test:alerts.

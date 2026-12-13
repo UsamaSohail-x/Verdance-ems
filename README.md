@@ -12,7 +12,7 @@ All readings are simulated. Node.js generates the latest values every 30 seconds
 - Temperature and humidity page with daily min–max ranges and daily or weekly comparisons
 - Noise page with LAeq, LAmax, classification bands, a 24-hour profile and noise alerts
 - Monitoring locations page with an interactive Leaflet map, search, filters and station details; administrators can add, edit, change status of and remove stations. Administrators can also add, rename, pause, enable and remove simulated sensors
-- Alerts page with severity, category and read-state filters, search, mark as read or unread, and dismiss
+- Shared alerts with severity, category, status and read filters, search, administrator acknowledgement and automatic closure
 - Reports page with period summaries, comparison against the previous period, per-group reports, print to PDF and CSV or JSON export
 - Server-side sign-in, registration and profile management with MongoDB, bcrypt and short-lived JWTs
 - Settings for profile, read-only role, local thresholds, units (°C or °F) and security
@@ -65,7 +65,7 @@ src/
                 AlertItem, MapView, Modal, Dropdown, DateRangePicker and more
   context/      AuthContext (JWT sessions) and AppContext (range, stations,
                 alerts, settings, notifications)
-  data/         Station display labels, alert seed data and the reading generator
+  data/         Station display labels, alert labels and the reading generator
   layouts/      DashboardLayout and AuthLayout
   pages/        One file per route
   utils/        Formatting, AQI/WQI/noise bands, CSV export, hooks
@@ -73,7 +73,7 @@ src/
 
 ## Limitations
 
-- The backend manages accounts, shared stations and simulated sensors. For a new verdance_dev database run `npm.cmd --prefix server run seed:stations`. For an existing Step 19 database stop the old API and run `npm.cmd --prefix server run migrate:sensors` before starting the new API. See server/README.md for migration details. Browser-only station edits are not imported. Historical previews, alert read flags and display preferences remain local.
+- The backend manages accounts, stations, sensors, rules and shared alerts. For a new verdance_dev database run `npm.cmd --prefix server run seed:stations`. For an existing Step 19 database stop the old API and run `npm.cmd --prefix server run migrate:sensors` before starting the new API. See server/README.md for migration details. Browser-only station edits are not imported. Historical previews, alert read flags and display preferences remain local.
 - Password recovery, password changes, two-factor authentication and message delivery are disabled.
 - Station names refer to real places, but no monitoring hardware is installed there.
 

@@ -1,3 +1,4 @@
+import { Alert } from './alerts/model.js';
 import { attachStream } from './stream.js';
 import { prepareReadings, persistBatch } from './readings/store.js';
 import { createSimulator, intervalMs } from './simulation/simulator.js';
@@ -40,6 +41,7 @@ const simulator = createSimulator({
 });
 const app = createApp({
   simulator,
+  notifyAlerts: () => stream.alertsChanged(),
   stations: mongoStations,
   sensors: mongoSensors,
   rules: mongoRules,
@@ -69,6 +71,7 @@ async function connect() {
     await User.createIndexes();
     await Sensor.createIndexes();
     await AlertRule.createIndexes();
+    await Alert.createIndexes();
     await prepareReadings();
     if (await Station.exists({ groups: { $exists: true } })) {
       console.error('Legacy stations detected. Stop the API, run npm run migrate:sensors in server, then restart.');

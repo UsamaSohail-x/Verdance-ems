@@ -1,5 +1,7 @@
+import { useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { Link } from 'react-router-dom';
-import { AlertOctagon, AlertTriangle, Check, Info, MapPin, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, Check, Info, MapPin, RotateCcw } from 'lucide-react';
 import { SEVERITY_META, CATEGORY_META } from '../data/alerts';
 import { useApp } from '../context/AppContext';
 import { fmtDateTime, timeAgo } from '../utils/format';
@@ -12,9 +14,12 @@ const ICON_STYLE = {
   info: 'bg-info/10 text-info',
 };
 
-export default function AlertItem({ alert, compact = false, onDismiss }) {
-  const { stations, setAlertRead } = useApp();
-  const station = stations.find((s) => s.id === alert.stationId);
+export default function AlertItem({ alert, compact = false }) {
+  const { stations, setAlertRead, acknowledgeAlert } = useApp();
+  const { user } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const canAcknowledge = alert.open && !alert.acknowledgedAt && user.role === 'Environmental Administrator';
+  const station = stations.find((s) => s.id === alert.stationId && s.sensors.some(sensor => sensor.id === alert.sensorId));
   const Icon = ICONS[alert.severity];
 
   if (compact) {
@@ -29,7 +34,7 @@ export default function AlertItem({ alert, compact = false, onDismiss }) {
             {!alert.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-leaf" aria-label="Unread" />}
           </div>
           <p className="mt-0.5 truncate text-[12px] text-ink-muted">
-            {station ? station.name : 'Network-wide'} · {timeAgo(alert.time)}
+            {station ? station.name : alert.stationId} · {timeAgo(alert.time)} · {alert.state}
           </p>
         </div>
       </li>
@@ -45,9 +50,20 @@ export default function AlertItem({ alert, compact = false, onDismiss }) {
         <div className="flex flex-wrap items-center gap-2">
           <h3 className={`font-sans text-[14px] ${alert.read ? 'font-medium text-ink-soft' : 'font-semibold text-ink'}`}>{alert.title}</h3>
           <StatusBadge tone={SEVERITY_META[alert.severity].tone}>{SEVERITY_META[alert.severity].label}</StatusBadge>
+          <StatusBadge tone={alert.open ? 'info' : 'neutral'} dot={false}>{alert.state}</StatusBadge>
           {!alert.read && <StatusBadge tone="forest" dot={false}>New</StatusBadge>}
         </div>
         <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">{alert.description}</p>
+        {alert.acknowledgedAt && <p className="mt-1 text-xs text-ink-muted">Acknowledged {fmtDateTime(alert.acknowledgedAt)}</p>}
+        {alert.closedAt && <p className="mt-1 text-xs text-ink-muted">Closed {fmtDateTime(alert.closedAt)}</p>}
+        {canAcknowledge && (
+          <button type="button" className="btn-secondary btn-sm mt-2" disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await acknowledgeAlert(alert.id);
+              setBusy(false);
+            }}>Acknowledge</button>
+        )}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-muted">
           {station ? (
             <Link to={`/locations/${station.id}`} className="inline-flex items-center gap-1 hover:text-forest hover:underline">
@@ -56,7 +72,7 @@ export default function AlertItem({ alert, compact = false, onDismiss }) {
             </Link>
           ) : (
             <span className="inline-flex items-center gap-1">
-              <MapPin size={13} /> Network-wide
+              <MapPin size={13} /> {alert.stationId}
             </span>
           )}
           <span>{CATEGORY_META[alert.category]}</span>
@@ -76,11 +92,6 @@ export default function AlertItem({ alert, compact = false, onDismiss }) {
           {alert.read ? <RotateCcw size={14} /> : <Check size={14} />}
           <span className="hidden md:inline">{alert.read ? 'Mark unread' : 'Mark read'}</span>
         </button>
-        {onDismiss && (
-          <button type="button" className="icon-btn h-8 w-8 hover:text-critical" onClick={() => onDismiss(alert)} aria-label={`Dismiss "${alert.title}"`}>
-            <Trash2 size={14} />
-          </button>
-        )}
       </div>
     </article>
   );

@@ -293,7 +293,7 @@ export default function Dashboard() {
   const online = stations.filter((s) => s.status === 'active').length;
   const latestTs = stations.reduce((latest, s) => Math.max(latest, lastUpdate(s) ?? 0), 0);
   const recentAlerts = [...alerts].sort((a, b) => b.time - a.time).slice(0, 6);
-  const unreadCritical = alerts.filter((a) => a.severity === 'critical' && !a.read).length;
+  const pendingCritical = alerts.filter((a) => a.severity === 'critical' && a.open && !a.acknowledgedAt).length;
 
   return (
     <div className="space-y-5">
@@ -309,7 +309,7 @@ export default function Dashboard() {
           </h1>
           <p className="mt-1.5 max-w-2xl text-[13.5px] leading-relaxed text-ink-muted">
             Air, water, climate and noise readings from {stations.length} stations across Greater Manchester.
-            {unreadCritical > 0 ? ` ${unreadCritical} critical alert${unreadCritical > 1 ? 's need' : ' needs'} review.` : ' No unread critical alerts.'}
+            {pendingCritical > 0 ? ` ${pendingCritical} critical alert${pendingCritical > 1 ? 's need' : ' needs'} review.` : ' No critical alerts awaiting acknowledgement.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
             <div className="flex items-center gap-2.5">
@@ -391,6 +391,7 @@ export default function Dashboard() {
           bodyClassName="!px-0 !pb-0"
         >
           <ul className="divide-y divide-line">
+            {!recentAlerts.length && <li className="px-5 py-4 text-sm text-ink-muted">No stored alerts to show.</li>}
             {recentAlerts.map((a) => (
               <AlertItem key={a.id} alert={a} compact />
             ))}

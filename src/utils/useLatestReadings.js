@@ -9,7 +9,7 @@ const messages = {
   waiting: 'WebSocket connected. Waiting for a stored sample…',
 };
 
-export function useLatestReadings(records, token, expireSession) {
+export function useLatestReadings(records, token, expireSession, onAlertsChanged) {
   const [batch, setBatch] = useState(null);
   const [streamStatus, setStreamStatus] = useState('connecting');
 
@@ -25,8 +25,9 @@ export function useLatestReadings(records, token, expireSession) {
         setStreamStatus('live');
       },
       onExpired: expireSession,
+      onAlertsChanged,
     });
-  }, [token, expireSession]);
+  }, [token, expireSession, onAlertsChanged]);
 
   const stations = useMemo(() => attachReadings(records, batch), [records, batch]);
   const message = messages[streamStatus] || (batch?.rejected ? 'Some simulated readings failed validation.' : '');
