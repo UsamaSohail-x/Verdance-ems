@@ -62,7 +62,7 @@ export default function WaterQuality() {
   const scope = stationId === 'all' ? waterStations : waterStations.filter((s) => s.id === stationId);
   const scopeName = stationId === 'all' ? 'All water stations' : scope[0]?.name;
 
-  const latest = useMemo(() => reportingStations(scope).map(latestReading).filter(Boolean), [scope]);
+  const latest = useMemo(() => reportingStations(scope, 'wqi').map(latestReading).filter(Boolean), [scope]);
   const prev = previousRange(range);
   const history = useMemo(() => buildSeries(scope, [param], range, autoBucket(range)), [scope, range, param]);
   const byStation = useMemo(
@@ -185,7 +185,7 @@ export default function WaterQuality() {
                 {(REF_LINES[param] ?? []).map((y) => (
                   <ReferenceLine key={y} y={y} stroke="#D9534F" strokeDasharray="4 4" label={{ value: `${y}`, position: 'right', fontSize: 10, fill: '#D9534F' }} />
                 ))}
-                <Area type="monotone" dataKey={param} name={m.label} stroke="#2F6AA6" strokeWidth={2} fill="url(#waterFill)" connectNulls activeDot={{ r: 4 }} />
+                <Area type="monotone" dataKey={param} name={m.label} stroke="#2F6AA6" strokeWidth={2} fill="url(#waterFill)" activeDot={{ r: 4 }} dot={{ r: 2 }} />
               </AreaChart>
             </ResponsiveContainer>
           )}

@@ -12,25 +12,15 @@ import StatusBadge from '../components/StatusBadge';
 import { StatTile } from '../components/MetricCard';
 import { NoData } from '../components/Feedback';
 import { useApp } from '../context/AppContext';
-import { autoBucket, buildSeries, dailySeries, lastUpdate, latestReading, rangeLabel, reportingStations, stationsFor, summarize, previousRange } from '../data/environmentalData';
+import { autoBucket, buildSeries, lastUpdate, latestReading, rangeLabel, reportingStations, stationsFor, summarize, previousRange } from '../data/environmentalData';
 import { STATUS_META } from '../data/monitoringStations';
 import { humidityBand, tempBand } from '../utils/metrics';
-import { TODAY, addDays, fmtDay, fmtNum, fmtWeekday, timeAgo } from '../utils/format';
+import { startOfDay, addDays, fmtDay, fmtNum, fmtWeekday, timeAgo } from '../utils/format';
 import { useDocumentTitle } from '../utils/hooks';
 
 function mean(list) {
   const v = list.filter((x) => x != null);
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-}
-
-function dayAverages(scope, from, to) {
-  const out = [];
-  for (let d = new Date(from); d <= to; d = addDays(d, 1)) {
-    const ts = d.getTime();
-    const rows = scope.map((s) => dailySeries(s).find((r) => r.ts === ts)).filter(Boolean);
-    out.push({ ts, temp: mean(rows.map((r) => r.temp)), humidity: mean(rows.map((r) => r.humidity)) });
-  }
-  return out;
 }
 
 export default function TemperatureHumidity() {
@@ -42,7 +32,7 @@ export default function TemperatureHumidity() {
   const scope = stationId === 'all' ? climate : climate.filter((s) => s.id === stationId);
   const scopeName = stationId === 'all' ? 'Network average' : scope[0]?.name;
 
-  const latest = reportingStations(scope).map(latestReading).filter(Boolean);
+  const latest = reportingStations(scope, 'temp').map(latestReading).filter(Boolean);
   const nowTemp = mean(latest.map((r) => r.temp));
   const nowRh = mean(latest.map((r) => r.humidity));
   const tAvg = summarize(scope, 'temp', range);
@@ -62,17 +52,24 @@ export default function TemperatureHumidity() {
   }, [scope, range, temp, hourly]);
 
   const comparison = useMemo(() => {
+    const today = startOfDay(Date.now());
     if (compare === 'daily') {
-      const cur = dayAverages(scope, addDays(TODAY, -6), TODAY);
-      const prev = dayAverages(scope, addDays(TODAY, -13), addDays(TODAY, -7));
-      return cur.map((c, i) => ({ label: `${fmtWeekday(c.ts)} ${fmtDay(c.ts).split(' ')[0]}`, current: temp.convert(c.temp), previous: temp.convert(prev[i]?.temp) }));
+      return Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(today, i - 6);
+        const meanFor = d => summarize(scope, 'temp', { preset: 'custom', start: d, end: d }).avg;
+        return {
+          label: fmtWeekday(date) + ' ' + fmtDay(date).split(' ')[0],
+          current: temp.convert(meanFor(date)),
+          previous: temp.convert(meanFor(addDays(date, -7))),
+        };
+      });
     }
     const weeks = [];
     for (let w = 7; w >= 0; w--) {
-      const end = addDays(TODAY, -w * 7);
+      const end = addDays(today, -w * 7);
       const start = addDays(end, -6);
-      const days = dayAverages(scope, start, end);
-      weeks.push({ label: `w/c ${fmtDay(start)}`, current: temp.convert(mean(days.map((d) => d.temp))), humidity: mean(days.map((d) => d.humidity)) });
+      const week = summarize(scope, 'temp', { preset: 'custom', start, end });
+      weeks.push({ label: `w/c ${fmtDay(start)}`, current: temp.convert(week.avg) });
     }
     return weeks;
   }, [scope, compare, temp]);
@@ -146,8 +143,8 @@ export default function TemperatureHumidity() {
                       ) : null
                     }
                   />
-                  {!hourly && <Area type="monotone" dataKey="band" stroke="none" fill="#F6D7B8" fillOpacity={0.7} connectNulls />}
-                  <Line type="monotone" dataKey="temp" name="Mean" stroke="#E58B35" strokeWidth={2.2} dot={false} activeDot={{ r: 4 }} connectNulls />
+                  {!hourly && <Area type="monotone" dataKey="band" stroke="none" fill="#F6D7B8" fillOpacity={0.7} />}
+                  <Line type="monotone" dataKey="temp" name="Mean" stroke="#E58B35" strokeWidth={2.2} dot={{ r: 2 }} activeDot={{ r: 4 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </>
@@ -155,7 +152,7 @@ export default function TemperatureHumidity() {
         </ChartCard>
 
         <ChartCard title="Humidity trend" subtitle={`Relative humidity (%) · ${rangeLabel(range)}`}>
-          <ResponsiveContainer width="100%" height={300}>
+          {!history.length ? <NoData /> : <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={history} margin={{ top: 10, right: 8, left: -18, bottom: 0 }}>
               <defs>
                 <linearGradient id="rhFill" x1="0" y1="0" x2="0" y2="1">
@@ -168,9 +165,9 @@ export default function TemperatureHumidity() {
               <YAxis {...AXIS} domain={[40, 100]} />
               <ReferenceLine y={70} stroke="#A5C6AD" strokeDasharray="4 4" />
               <Tooltip content={<ChartTooltip units={{ humidity: '%' }} decimals={{ humidity: 0 }} />} />
-              <Area type="monotone" dataKey="humidity" name="Humidity" stroke="#4C8BCB" strokeWidth={2} fill="url(#rhFill)" connectNulls />
+              <Area type="monotone" dataKey="humidity" name="Humidity" stroke="#4C8BCB" strokeWidth={2} fill="url(#rhFill)" dot={{ r: 2 }} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </ChartCard>
       </section>
 

@@ -1,3 +1,4 @@
+import { networkSummary } from '../readings/network.js';
 import { historyQuery, queryHistory } from '../readings/history.js';
 import { Sensor } from '../sensors/model.js';
 import { metrics } from './metrics.js';
@@ -7,6 +8,13 @@ import { sessions } from '../auth/session.js';
 export function readingRouter({ users, secret }, simulator) {
   const router = Router();
   router.use(sessions(users, secret).authenticate);
+  router.get('/summary', async (req, res) => {
+    const { recent } = req.query;
+    if (Object.keys(req.query).some(key => key !== 'recent') || (recent !== undefined && recent !== '1')) {
+      return res.status(400).json({ error: 'Use recent=1 or omit the query.' });
+    }
+    res.set('Cache-Control', 'no-store').json(await networkSummary(recent === '1'));
+  });
   router.get('/history', async (req, res) => {
     const parsed = historyQuery.safeParse(req.query);
     if (!parsed.success) return res.status(400).json({

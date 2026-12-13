@@ -31,5 +31,5 @@ export function useLatestReadings(records, token, expireSession, onAlertsChanged
 
   const stations = useMemo(() => attachReadings(records, batch), [records, batch]);
   const message = messages[streamStatus] || (batch?.rejected ? 'Some simulated readings failed validation.' : '');
-  return { stations, message, streamStatus };
+  return { stations, message, streamStatus, sampledAt: batch?.sampledAt };
 }

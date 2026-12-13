@@ -1,3 +1,4 @@
+import { useNetworkHistory } from '../utils/useNetworkHistory';
 import { useLatestReadings } from '../utils/useLatestReadings';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
@@ -49,8 +50,9 @@ export function AppProvider({ children, userId }) {
 
   const { alerts, alertError, loadingAlerts, refreshAlerts, acknowledgeAlert, setAlertRead, markAllRead } =
     useAlerts(request, userId, notify);
-  const { stations, message: readingMessage, streamStatus } =
+  const { stations: live, message: readingMessage, streamStatus, sampledAt } =
     useLatestReadings(records, token, expireSession, refreshAlerts);
+  const { stations, historyMessage, retryHistory } = useNetworkHistory(records, live, request, sampledAt);
 
   const refreshStations = useCallback(async () => {
     setStations(await request('/stations'));
@@ -104,6 +106,7 @@ export function AppProvider({ children, userId }) {
       range,
       setRange,
       stations,
+      historyMessage, retryHistory,
       readingMessage,
       streamStatus,
       refreshStations,
@@ -123,7 +126,7 @@ export function AppProvider({ children, userId }) {
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, readingMessage, streamStatus, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, alertError, loadingAlerts, refreshAlerts, acknowledgeAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, historyMessage, retryHistory, readingMessage, streamStatus, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, alertError, loadingAlerts, refreshAlerts, acknowledgeAlert, toasts, notify, dismissToast, temp],
   );
 
   if (stationError) {

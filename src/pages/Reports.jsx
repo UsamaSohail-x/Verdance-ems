@@ -10,27 +10,23 @@ import { DemoTag } from '../components/StatusBadge';
 import { NoData } from '../components/Feedback';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
-import { DATA_NOTICE, buildSeries, dailySeries, hourlySeries, previousRange, rangeLabel, resolveRange, stationsFor, summarize } from '../data/environmentalData';
+import { buildSeries, rowsFor, previousRange, rangeLabel, resolveRange, stationsFor, summarize } from '../data/environmentalData';
 import { PARAMETER_GROUPS } from '../data/monitoringStations';
-import { METRICS, aqiBand, noiseBand, wqiBand } from '../utils/metrics';
+import { METRICS, noiseBand, wqiBand } from '../utils/metrics';
 import { fmtDate, fmtDateTime, fmtNum, isoDate, pctChange } from '../utils/format';
-import { downloadFile, toCsv } from '../utils/csv';
+import { downloadFile } from '../utils/csv';
 import { useDocumentTitle } from '../utils/hooks';
-
-const GROUP_METRICS = {
-  air: ['aqi', 'pm25', 'pm10', 'no2', 'so2', 'o3', 'co2'],
-  water: ['wqi', 'ph', 'do', 'turbidity', 'waterTemp', 'tds'],
-  climate: ['temp', 'tempMax', 'tempMin', 'humidity'],
-  noise: ['noise', 'noisePeak'],
-};
+import { GROUP_METRICS, makeExport } from '../utils/reportData';
 
 // "Better" direction for each metric in the comparison table.
 const BETTER = { aqi: 'down', pm25: 'down', pm10: 'down', no2: 'down', so2: 'down', o3: 'down', wqi: 'up', do: 'up', turbidity: 'down', tds: 'down', noise: 'down', noisePeak: 'down' };
 
-function rowsFor(st, range) {
-  const { start, end, hourly } = resolveRange(range);
-  if (hourly) return hourlySeries(st).slice(24);
-  return dailySeries(st).filter((r) => r.ts >= start.getTime() && r.ts <= end.getTime());
+function exportReport(stations, groups, range, format) {
+  const result = makeExport(stations, groups, range, format);
+  if (!result) return 0;
+  const name = 'verdance-simulated-' + groups.join('-') + '-' + isoDate(new Date()) + '.' + format;
+  downloadFile(name, result.content, result.mime);
+  return result.count;
 }
 
 function ExportDialog({ open, onClose }) {
@@ -41,35 +37,9 @@ function ExportDialog({ open, onClose }) {
 
   const run = () => {
     if (!groups.length) return setError('Choose at least one dataset.');
-    const { hourly } = resolveRange(range);
-    const metrics = [...new Set(groups.flatMap((g) => GROUP_METRICS[g]))];
-    const rows = [];
-    stations
-      .filter((s) => s.groups.some((g) => groups.includes(g)))
-      .forEach((s) =>
-        rowsFor(s, range).forEach((r) => {
-          const row = { timestamp: hourly ? new Date(r.ts).toISOString() : isoDate(r.ts), station_id: s.id, station_name: s.name, status: s.status };
-          metrics.forEach((m) => {
-            row[m] = r[m] ?? null;
-          });
-          rows.push(row);
-        }),
-      );
-    const stamp = isoDate(new Date());
-    const base = `verdance-simulated-${groups.join('-')}-${stamp}`;
-    if (format === 'csv') {
-      const cols = [
-        { key: 'timestamp', label: 'timestamp' },
-        { key: 'station_id', label: 'station_id' },
-        { key: 'station_name', label: 'station_name' },
-        { key: 'status', label: 'status' },
-        ...metrics.map((m) => ({ key: m, label: `${m}${METRICS[m].unit ? ` (${METRICS[m].unit})` : ''}` })),
-      ];
-      downloadFile(`${base}.csv`, `# ${DATA_NOTICE}\n${toCsv(rows, cols)}`);
-    } else {
-      downloadFile(`${base}.json`, JSON.stringify({ notice: DATA_NOTICE, range: rangeLabel(range), generated: new Date().toISOString(), rows }, null, 2), 'application/json');
-    }
-    notify(`Exported ${rows.length.toLocaleString('en-GB')} rows as ${format.toUpperCase()}.`);
+    const count = exportReport(stations, groups, range, format);
+    if (!count) return setError('No stored readings for these datasets and dates.');
+    notify('Exported ' + count + ' rows as ' + format.toUpperCase() + '.');
     onClose();
   };
 
@@ -78,7 +48,7 @@ function ExportDialog({ open, onClose }) {
       open={open}
       onClose={onClose}
       title="Export report data"
-      description={`Exports readings for ${rangeLabel(range).toLowerCase()}. Files are labelled as simulated data.`}
+      description={`Exports UTC period means, counts and extremes for ${rangeLabel(range).toLowerCase()}. Files are labelled as simulated data.`}
       footer={
         <>
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
@@ -148,9 +118,13 @@ export default function Reports() {
         if (r.aqi > settings.aqiThreshold) exceed += 1;
       }),
     );
-    let noiseExceed = 0;
-    stationsFor(stations, 'noise').forEach((s) => rowsFor(s, range).forEach((r) => r.noise >= settings.noiseThreshold && (noiseExceed += 1)));
-    return { goodPct: total ? (good / total) * 100 : null, exceed, noiseExceed, total };
+    const noise = stationsFor(stations, 'noise').flatMap(st => rowsFor(st, range))
+      .filter(row => row.noise != null);
+    return {
+      goodPct: total ? (good / total) * 100 : null,
+      exceed: total ? exceed : null,
+      noiseExceed: noise.length ? noise.filter(row => row.noise >= settings.noiseThreshold).length : null,
+    };
   }, [stations, range, settings.aqiThreshold, settings.noiseThreshold]);
 
   const comparisonRows = useMemo(() => {
@@ -195,7 +169,7 @@ export default function Reports() {
     <div>
       <PageHeader
         title="Reports & analytics"
-        description="Period summaries, comparisons with the previous period and per-station reports for each parameter group."
+        description="Simulated readings in UTC. Means are weighted by sample count. Thresholds are for demonstration only."
         actions={
           <>
             <DateRangePicker />
@@ -217,16 +191,16 @@ export default function Reports() {
             <DemoTag className="!bg-white/15 !text-white" />
             <h2 className="mt-2 text-[19px] font-semibold text-white">Environmental performance summary</h2>
             <p className="mt-1 text-[13px] text-white/75">
-              {fmtDate(start)} to {fmtDate(end)} · {stations.length} stations · prepared for {user?.name}
+              {range.preset === '24h' ? fmtDateTime(start) : fmtDate(start)} to {range.preset === '24h' ? fmtDateTime(end) : fmtDate(end)} UTC · {stations.length} stations · prepared for {user?.name}
             </p>
-            <p className="mt-0.5 text-[12px] text-white/60">Generated {fmtDateTime(new Date())}</p>
+            <p className="mt-0.5 text-[12px] text-white/60">Generated {fmtDateTime(new Date())} UTC. Dates mark period starts.</p>
           </div>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {[
-              ['Days rated Good', summary.goodPct == null ? '–' : `${fmtNum(summary.goodPct, 0)}%`, 'of station-periods with AQI ≤ 50'],
-              ['AQI exceedances', fmtNum(summary.exceed), `periods above AQI ${settings.aqiThreshold}`],
+              ['Good AQI periods', summary.goodPct == null ? '–' : `${fmtNum(summary.goodPct, 0)}%`, 'of station-periods with AQI ≤ 50'],
+              ['AQI exceedances', fmtNum(summary.exceed), `station means above AQI ${settings.aqiThreshold}`],
               ['Avg. water quality', fmtNum(comparisonRows.find((r) => r.k === 'wqi')?.cur), wqiBand(comparisonRows.find((r) => r.k === 'wqi')?.cur)?.label ?? ''],
-              ['Noise exceedances', fmtNum(summary.noiseExceed), `periods at or above ${settings.noiseThreshold} dB(A)`],
+              ['Noise exceedances', fmtNum(summary.noiseExceed), `station means at or above ${settings.noiseThreshold} dB(A)`],
             ].map(([label, value, hint]) => (
               <div key={label} className="rounded-lg bg-white/10 p-3 backdrop-blur-sm">
                 <dt className="text-[12px] text-white/70">{label}</dt>
@@ -297,7 +271,7 @@ export default function Reports() {
             ) : (
               <NoData />
             )
-          ) : (
+          ) : !aqiTrend.length ? <NoData /> : (
             <ResponsiveContainer width="100%" height={280}>
               <ComposedChart data={aqiTrend} margin={{ top: 10, right: 8, left: -14, bottom: 0 }}>
                 <CartesianGrid {...GRID} />
@@ -305,7 +279,7 @@ export default function Reports() {
                 <YAxis {...AXIS} />
                 <Tooltip cursor={{ fill: '#F1F6F2' }} content={<ChartTooltip decimals={{ aqi: 0 }} />} />
                 <Bar dataKey="aqi" name="AQI" fill="#A5C6AD" radius={[4, 4, 0, 0]} maxBarSize={36} />
-                <Line type="monotone" dataKey="aqi" name="Trend" stroke="#174D3A" strokeWidth={2} dot={false} legendType="none" />
+                <Line type="monotone" dataKey="aqi" name="Trend" stroke="#174D3A" strokeWidth={2} dot={{ r: 2 }} legendType="none" />
               </ComposedChart>
             </ResponsiveContainer>
           )}
@@ -373,7 +347,7 @@ export default function Reports() {
           </ChartCard>
         </div>
 
-        <ChartCard title="Downloads" subtitle="Export the readings behind this report" className="no-print">
+        <ChartCard title="Downloads" subtitle="UTC period means, minimums, maximums and sample counts. Temperatures export in Celsius." className="no-print">
           <div className="grid gap-3 px-2 pb-1 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(PARAMETER_GROUPS).map(([k, g]) => (
               <QuickExport key={k} group={k} label={g.label} />
@@ -391,17 +365,9 @@ function QuickExport({ group, label }) {
   const { stations, range, notify } = useApp();
   const list = stationsFor(stations, group);
   const run = () => {
-    const metrics = GROUP_METRICS[group];
-    const { hourly } = resolveRange(range);
-    const rows = list.flatMap((s) => rowsFor(s, range).map((r) => ({ ...r, station_id: s.id, station_name: s.name, timestamp: hourly ? new Date(r.ts).toISOString() : isoDate(r.ts) })));
-    const cols = [
-      { key: 'timestamp', label: 'timestamp' },
-      { key: 'station_id', label: 'station_id' },
-      { key: 'station_name', label: 'station_name' },
-      ...metrics.map((m) => ({ key: m, label: `${m}${METRICS[m].unit ? ` (${METRICS[m].unit})` : ''}` })),
-    ];
-    downloadFile(`verdance-simulated-${group}-${isoDate(new Date())}.csv`, `# ${DATA_NOTICE}\n${toCsv(rows, cols)}`);
-    notify(`${label} CSV downloaded (${rows.length} rows).`);
+    const count = exportReport(list, [group], range, 'csv');
+    if (!count) return notify('No stored readings for this dataset and date range.', 'warning');
+    notify(label + ' CSV downloaded (' + count + ' rows).');
   };
   return (
     <button type="button" onClick={run} className="flex items-center gap-3 rounded-lg border border-line px-3 py-3 text-left transition-colors hover:border-forest/40 hover:bg-sage-mist">

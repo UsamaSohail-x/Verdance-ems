@@ -12,7 +12,7 @@ import AlertItem from '../components/AlertItem';
 import { StatTile } from '../components/MetricCard';
 import { EmptyState, NoData } from '../components/Feedback';
 import { useApp } from '../context/AppContext';
-import { autoBucket, buildSeries, hourlySeries, lastUpdate, latestReading, rangeLabel, reportingStations, stationsFor, summarize } from '../data/environmentalData';
+import { autoBucket, buildSeries, lastUpdate, latestReading, rangeLabel, reportingStations, stationsFor, summarize } from '../data/environmentalData';
 import { STATUS_META } from '../data/monitoringStations';
 import { NOISE_BANDS, noiseBand } from '../utils/metrics';
 import { fmtNum, timeAgo } from '../utils/format';
@@ -27,7 +27,7 @@ export default function NoiseMonitoring() {
   const scopeName = stationId === 'all' ? 'Network average' : scope[0]?.name;
   const threshold = settings.noiseThreshold;
 
-  const latest = reportingStations(scope).map(latestReading).filter(Boolean);
+  const latest = reportingStations(scope, 'noise').map(latestReading).filter(Boolean);
   const now = latest.length ? latest.reduce((a, r) => a + r.noise, 0) / latest.length : null;
   const avg = summarize(scope, 'noise', range);
   const peak = summarize(scope, 'noisePeak', range);
@@ -35,18 +35,9 @@ export default function NoiseMonitoring() {
 
   const history = useMemo(() => buildSeries(scope, ['noise', 'noisePeak'], range, autoBucket(range)), [scope, range]);
 
-  // Typical day profile from the last 24 hourly samples.
-  const profile = useMemo(() => {
-    const hours = Array.from({ length: 24 }, (_, h) => ({ hour: `${String(h).padStart(2, '0')}:00`, vals: [] }));
-    reportingStations(scope).forEach((s) =>
-      hourlySeries(s)
-        .slice(24)
-        .forEach((r) => {
-          if (r.noise != null) hours[new Date(r.ts).getHours()].vals.push(r.noise);
-        }),
-    );
-    return hours.map((h) => ({ hour: h.hour, noise: h.vals.length ? h.vals.reduce((a, b) => a + b, 0) / h.vals.length : null }));
-  }, [scope]);
+  const profile = useMemo(() => buildSeries(scope, ['noise'], { preset: '24h' })
+    .map(point => ({ hour: point.label, noise: point.noise })), [scope]);
+  const observed = profile.filter(p => p.noise != null).length;
 
   const byStation = useMemo(
     () =>
@@ -91,7 +82,7 @@ export default function NoiseMonitoring() {
         <StatTile icon={Volume2} label="Current noise level" value={now} unit="dB(A)" decimals={1} hint={band ? `${band.label}. ${band.note}` : 'No current reading'} tone={band?.tone} />
         <StatTile icon={Volume1} label="Average noise level" value={avg.avg} unit="dB(A)" decimals={1} hint={`LAeq over ${rangeLabel(range).toLowerCase()}`} />
         <StatTile icon={Megaphone} label="Peak noise level" value={peak.max} unit="dB(A)" decimals={1} hint="Highest LAmax recorded" tone={peak.max >= 85 ? 'critical' : undefined} />
-        <StatTile icon={Activity} label={`Hours above ${threshold} dB(A)`} value={exceedHours} unit="of 24" hint="Network profile, last 24 hours" tone={exceedHours > 4 ? 'warning' : 'good'} />
+        <StatTile icon={Activity} label={`Hours at or above ${threshold} dB(A)`} value={observed ? exceedHours : "-"} unit={observed ? "of " + observed : ""} hint="Observed hours, last 24 hours" tone={exceedHours > 4 ? 'warning' : 'good'} />
       </section>
 
       <section className="grid gap-4 lg:grid-cols-3">
@@ -108,8 +99,8 @@ export default function NoiseMonitoring() {
                   <YAxis {...AXIS} domain={[40, 100]} />
                   <Tooltip content={<ChartTooltip units={{ noise: 'dB(A)', noisePeak: 'dB(A)' }} />} />
                   <ReferenceLine y={threshold} stroke="#D9534F" strokeDasharray="4 4" />
-                  <Area type="monotone" dataKey="noisePeak" name="LAmax" stroke="#A5C6AD" fill="#A5C6AD" fillOpacity={0.22} strokeWidth={1.4} connectNulls />
-                  <Line type="monotone" dataKey="noise" name="LAeq" stroke="#174D3A" strokeWidth={2.2} dot={false} activeDot={{ r: 4 }} connectNulls />
+                  <Area type="monotone" dataKey="noisePeak" name="LAmax" stroke="#A5C6AD" fill="#A5C6AD" fillOpacity={0.22} strokeWidth={1.4} dot={{ r: 2 }} />
+                  <Line type="monotone" dataKey="noise" name="LAeq" stroke="#174D3A" strokeWidth={2.2} dot={{ r: 2 }} activeDot={{ r: 4 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </>
@@ -160,8 +151,8 @@ export default function NoiseMonitoring() {
             </ResponsiveContainer>
           )}
         </ChartCard>
-        <ChartCard title="24-hour profile" subtitle={`${scopeName} · hourly LAeq, last 24 hours`}>
-          <ResponsiveContainer width="100%" height={260}>
+        <ChartCard title="24-hour profile" subtitle={`${scopeName} · hourly LAeq, last 24 hours UTC`}>
+          {!observed ? <NoData /> : <ResponsiveContainer width="100%" height={260}>
             <BarChart data={profile} margin={{ top: 10, right: 8, left: -14, bottom: 0 }}>
               <CartesianGrid {...GRID} />
               <XAxis dataKey="hour" {...AXIS} interval={2} />
@@ -174,7 +165,7 @@ export default function NoiseMonitoring() {
                 ))}
               </Bar>
             </BarChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer>}
         </ChartCard>
       </section>
 

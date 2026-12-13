@@ -10,7 +10,7 @@ export function useNetworkMetric(metric, group, stationFilter = null) {
   return useMemo(() => {
     let list = stationsFor(stations, group);
     if (stationFilter && stationFilter !== 'all') list = list.filter((s) => s.id === stationFilter);
-    const live = reportingStations(list);
+    const live = reportingStations(list, metric);
     const cur = summarize(list, metric, range);
     const prev = summarize(list, metric, previousRange(range));
     const series = buildSeries(list, [metric], range, autoBucket(range));

@@ -33,12 +33,12 @@ export default function AirQuality() {
   const scope = stationId === 'all' ? airStations : airStations.filter((s) => s.id === stationId);
   const scopeName = stationId === 'all' ? 'Network average' : scope[0]?.name;
 
-  const latest = useMemo(() => reportingStations(scope).map(latestReading).filter(Boolean), [scope]);
+  const latest = useMemo(() => reportingStations(scope, 'aqi').map(latestReading).filter(Boolean), [scope]);
   const current = useMemo(() => Object.fromEntries(['aqi', ...POLLUTANTS].map((k) => [k, mean(latest, k)])), [latest]);
   const band = aqiBand(current.aqi == null ? null : Math.round(current.aqi));
 
   const history = useMemo(() => buildSeries(scope, ['aqi', 'pm25', 'pm10'], range, autoBucket(range)), [scope, range]);
-  const peakAqi = Math.max(0, ...history.map((h) => h.aqi ?? 0));
+  const peakAqi = summarize(scope, 'aqi', range).max;
 
   const comparison = useMemo(
     () =>
@@ -189,16 +189,16 @@ export default function AirQuality() {
                   <XAxis dataKey="label" {...AXIS} minTickGap={24} />
                   <YAxis {...AXIS} domain={[0, (max) => Math.max(110, Math.ceil(max / 25) * 25)]} />
                   <Tooltip content={<ChartTooltip units={{ pm25: 'µg/m³', pm10: 'µg/m³' }} decimals={{ aqi: 0 }} />} />
-                  <Area type="monotone" dataKey="pm25" name="PM2.5" stroke="#91BFA5" strokeWidth={1.5} fill="url(#pmFill)" connectNulls />
-                  <Line type="monotone" dataKey="pm10" name="PM10" stroke="#E4A23A" strokeWidth={1.4} dot={false} strokeDasharray="4 3" connectNulls />
-                  <Line type="monotone" dataKey="aqi" name="AQI" stroke="#174D3A" strokeWidth={2.2} dot={false} activeDot={{ r: 4 }} connectNulls />
+                  <Area type="monotone" dataKey="pm25" name="PM2.5" stroke="#91BFA5" strokeWidth={1.5} fill="url(#pmFill)" dot={{ r: 2 }} />
+                  <Line type="monotone" dataKey="pm10" name="PM10" stroke="#E4A23A" strokeWidth={1.4} dot={{ r: 2 }} strokeDasharray="4 3" />
+                  <Line type="monotone" dataKey="aqi" name="AQI" stroke="#174D3A" strokeWidth={2.2} dot={{ r: 2 }} activeDot={{ r: 4 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </>
           )}
         </ChartCard>
 
-        <ChartCard title="Pollutants against WHO guidelines" subtitle="Period average as a share of the guideline value">
+        <ChartCard title="Pollutant comparison" subtitle="Simulated period average as a share of a reference value">
           <ResponsiveContainer width="100%" height={250}>
             <BarChart data={comparison} layout="vertical" margin={{ top: 6, right: 40, left: 4, bottom: 0 }}>
               <CartesianGrid stroke="#E9EEEA" horizontal={false} />
@@ -228,7 +228,7 @@ export default function AirQuality() {
           </ResponsiveContainer>
           <p className="flex items-start gap-1.5 px-2 text-[11.5px] leading-relaxed text-ink-muted">
             <Info size={13} className="mt-0.5 shrink-0" />
-            Guidelines are the WHO 2021 air quality guideline levels. Averaging periods are simplified for this prototype.
+            Demonstration only. The selected period can differ from the guideline averaging window. This chart cannot establish compliance.
           </p>
         </ChartCard>
       </section>

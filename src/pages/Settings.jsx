@@ -131,7 +131,7 @@ function AccountTab() {
         <dl className="grid gap-4 text-[13px] sm:grid-cols-3">
           <div><dt className="text-ink-muted">Organisation</dt><dd className="font-medium">{user.organisation || 'Not set'}</dd></div>
           <div><dt className="text-ink-muted">Plan</dt><dd className="font-medium">University prototype</dd></div>
-          <div><dt className="text-ink-muted">Data source</dt><dd className="font-medium">Simulated, generated in the browser</dd></div>
+          <div><dt className="text-ink-muted">Data source</dt><dd className="font-medium">Server simulation stored in MongoDB (UTC)</dd></div>
         </dl>
       </Section>
     </div>

@@ -14,7 +14,7 @@ import { NoData } from '../components/Feedback';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { comparisonLabel, useNetworkMetric } from '../utils/useMetrics';
-import { autoBucket, buildSeries, dailySeries, hourlySeries, lastUpdate, latestReading, rangeLabel, resolveRange, stationsFor } from '../data/environmentalData';
+import { autoBucket, buildSeries, rowsFor, lastUpdate, latestReading, rangeLabel, stationsFor } from '../data/environmentalData';
 import { STATUS_META, PARAMETER_GROUPS } from '../data/monitoringStations';
 import { AQI_BANDS, aqiBand, humidityBand, noiseBand, tempBand, wqiBand } from '../utils/metrics';
 import { fmtDateTime, fmtNum, timeAgo } from '../utils/format';
@@ -62,9 +62,9 @@ function TrendChart({ tab }) {
             <XAxis dataKey="label" {...AXIS} minTickGap={24} />
             <YAxis {...AXIS} />
             <Tooltip content={<ChartTooltip units={{ pm25: 'µg/m³', no2: 'µg/m³' }} decimals={{ aqi: 0 }} />} />
-            <Area type="monotone" dataKey="aqi" name="AQI" stroke="#174D3A" strokeWidth={2} fill="url(#aqiFill)" connectNulls />
-            <Area type="monotone" dataKey="pm25" name="PM2.5" stroke="#91BFA5" strokeWidth={1.6} fill="transparent" connectNulls />
-            <Line type="monotone" dataKey="no2" name="NO₂" stroke="#E4A23A" strokeWidth={1.6} dot={false} connectNulls />
+            <Area type="monotone" dataKey="aqi" name="AQI" stroke="#174D3A" strokeWidth={2} fill="url(#aqiFill)" dot={{ r: 2 }} />
+            <Area type="monotone" dataKey="pm25" name="PM2.5" stroke="#91BFA5" strokeWidth={1.6} fill="transparent" dot={{ r: 2 }} />
+            <Line type="monotone" dataKey="no2" name="NO₂" stroke="#E4A23A" strokeWidth={1.6} dot={{ r: 2 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </>
@@ -82,7 +82,7 @@ function TrendChart({ tab }) {
             <YAxis yAxisId="h" orientation="right" domain={[40, 100]} {...AXIS} />
             <Tooltip content={<ChartTooltip units={{ temp: temp.unit, humidity: '%' }} decimals={{ humidity: 0 }} />} />
             <Bar yAxisId="h" dataKey="humidity" name="Humidity" fill="#4C8BCB" fillOpacity={0.22} radius={[3, 3, 0, 0]} maxBarSize={18} />
-            <Line yAxisId="t" type="monotone" dataKey="temp" name="Temperature" stroke="#E58B35" strokeWidth={2} dot={false} connectNulls />
+            <Line yAxisId="t" type="monotone" dataKey="temp" name="Temperature" stroke="#E58B35" strokeWidth={2} dot={{ r: 2 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </>
@@ -104,9 +104,9 @@ function TrendChart({ tab }) {
             <XAxis dataKey="label" {...AXIS} minTickGap={24} />
             <YAxis {...AXIS} domain={[0, 100]} />
             <Tooltip content={<ChartTooltip units={{ do: 'mg/L', turbidity: 'NTU' }} decimals={{ wqi: 0 }} />} />
-            <Area type="monotone" dataKey="wqi" name="WQI" stroke="#2F7D59" strokeWidth={2} fill="url(#wqiFill)" connectNulls />
-            <Line type="monotone" dataKey="do" name="Dissolved O₂" stroke="#4C8BCB" strokeWidth={1.6} dot={false} connectNulls />
-            <Line type="monotone" dataKey="turbidity" name="Turbidity" stroke="#E4A23A" strokeWidth={1.6} dot={false} connectNulls />
+            <Area type="monotone" dataKey="wqi" name="WQI" stroke="#2F7D59" strokeWidth={2} fill="url(#wqiFill)" dot={{ r: 2 }} />
+            <Line type="monotone" dataKey="do" name="Dissolved O₂" stroke="#4C8BCB" strokeWidth={1.6} dot={{ r: 2 }} />
+            <Line type="monotone" dataKey="turbidity" name="Turbidity" stroke="#E4A23A" strokeWidth={1.6} dot={{ r: 2 }} />
           </ComposedChart>
         </ResponsiveContainer>
       </>
@@ -122,8 +122,8 @@ function TrendChart({ tab }) {
           <YAxis {...AXIS} domain={[40, 100]} />
           <Tooltip content={<ChartTooltip units={{ noise: 'dB(A)', noisePeak: 'dB(A)' }} />} />
           <ReferenceLine y={70} stroke="#D9534F" strokeDasharray="4 4" />
-          <Line type="monotone" dataKey="noisePeak" name="LAmax" stroke="#A5C6AD" strokeWidth={1.6} dot={false} connectNulls />
-          <Line type="monotone" dataKey="noise" name="LAeq" stroke="#174D3A" strokeWidth={2} dot={false} connectNulls />
+          <Line type="monotone" dataKey="noisePeak" name="LAmax" stroke="#A5C6AD" strokeWidth={1.6} dot={{ r: 2 }} />
+          <Line type="monotone" dataKey="noise" name="LAeq" stroke="#174D3A" strokeWidth={2} dot={{ r: 2 }} />
         </LineChart>
       </ResponsiveContainer>
     </>
@@ -133,10 +133,9 @@ function TrendChart({ tab }) {
 function AqiDistribution() {
   const { stations, range } = useApp();
   const data = useMemo(() => {
-    const { start, end, hourly } = resolveRange(range);
     const counts = AQI_BANDS.map((b) => ({ name: b.label, color: b.color, value: 0 }));
     stationsFor(stations, 'air').forEach((st) => {
-      const rows = hourly ? hourlySeries(st).slice(24) : dailySeries(st).filter((r) => r.ts >= start.getTime() && r.ts <= end.getTime());
+      const rows = rowsFor(st, range);
       rows.forEach((r) => {
         if (r.aqi == null) return;
         counts[AQI_BANDS.indexOf(aqiBand(r.aqi))].value += 1;
@@ -270,7 +269,7 @@ function RecentReadings() {
     { key: 'updated', label: 'Updated', align: 'right', sortValue: (s) => s.updated, render: (s) => (s.updated ? timeAgo(s.updated) : 'Never') },
   ];
   return (
-    <ChartCard title="Recent environmental readings" subtitle="Simulated server readings. A dash indicates no current sample. Dashboard trends use browser previews." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
+    <ChartCard title="Recent environmental readings" subtitle="Simulated server readings. A dash indicates no current sample. Trends use stored UTC readings." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
       <DataTable columns={columns} rows={rows} initialSort={{ key: 'updated', dir: 'desc' }} pageSize={7} caption="Latest reading at each monitoring station" />
     </ChartCard>
   );

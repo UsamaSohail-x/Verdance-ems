@@ -8,7 +8,7 @@ import { useApp } from '../context/AppContext';
 import { DATA_NOTICE } from '../data/environmentalData';
 
 export default function DashboardLayout() {
-  const { settings, updateSettings, readingMessage } = useApp();
+  const { settings, updateSettings, historyMessage, retryHistory, readingMessage } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
   const collapsed = settings.compactSidebar;
@@ -33,6 +33,9 @@ export default function DashboardLayout() {
         <Topbar onOpenMobile={() => setMobileOpen(true)} />
         <main id="main" className="mx-auto max-w-[1480px] px-4 py-5 sm:px-6 sm:py-6">
           {readingMessage && <p role="status" className="mb-3 rounded-lg bg-sage-light px-4 py-2 text-sm text-forest">{readingMessage}</p>}
+          {historyMessage && <p role="status" className="mb-3 rounded-lg bg-sage-light px-4 py-2 text-sm text-forest">
+            {historyMessage} {retryHistory && <button className="underline" onClick={retryHistory}>Retry</button>}
+          </p>}
           <ErrorBoundary key={pathname}>
             <Outlet />
           </ErrorBoundary>

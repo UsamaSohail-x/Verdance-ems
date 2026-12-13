@@ -1,189 +1,53 @@
-// Simulated environmental readings.
-//
-// Values come from a seeded generator, so they are stable between reloads
-// but they are NOT measurements. Shapes follow published seasonal patterns
-// for north-west England (cool, humid autumns; traffic-driven NO2 and noise
-// peaks) so the charts look plausible for a demonstration.
+import { addDays, fmtDay, fmtTime, startOfDay } from '../utils/format.js';
 
-import { seeded, wobble } from '../utils/random';
-import { TODAY, addDays, isoDate, fmtDay, fmtTime, startOfDay } from '../utils/format';
-import { computeAqi } from '../utils/metrics';
+export const HISTORY_DAYS = 190;
+export const DATA_NOTICE = 'Simulated measurements stored in MongoDB. Times and dates are UTC. Gaps mean no recorded samples.';
+const hour = 3600000;
+const day = 24 * hour;
 
-export const HISTORY_DAYS = 400;
-export const DATA_NOTICE = 'Simulated data. Latest values come from the server. Station history is stored in MongoDB. Other charts and reports use browser previews.';
-
-const TAU = Math.PI * 2;
-
-function dayOfYear(d) {
-  const start = new Date(d.getFullYear(), 0, 0);
-  return Math.floor((d - start) / 86400000);
+// Recent responses contain complete hour totals. Replace those hours,
+// including the previous hour at rollover, instead of adding them twice.
+export function mergeSummary(previous, update) {
+  if (!previous) return update;
+  return { ...update, rows: previous.rows.filter(r => r.ts < update.from).concat(update.rows) };
 }
 
-const weatherCache = new Map();
-
-// Network-wide daily weather, shared by every station so trends line up.
-function weather(date) {
-  const key = isoDate(date);
-  if (weatherCache.has(key)) return weatherCache.get(key);
-  const r = seeded(`wx-${key}`);
-  const doy = dayOfYear(date);
-  const season = Math.cos((TAU * (doy - 200)) / 365);
-  const front = Math.sin((TAU * doy) / 9.3) * 0.6 + wobble(r) * 0.8;
-  const w = {
-    temp: 10.4 + 6.6 * season + front * 2.2,
-    range: 5.5 + 2.5 * season + wobble(r) * 1.5,
-    humidity: 80 - 8 * season - front * 4 + wobble(r) * 4,
-    stagnation: Math.max(0, 0.9 + Math.sin((TAU * doy) / 11) * 0.6 + wobble(r) * 0.5),
-    rain: Math.max(0, front + wobble(r) * 0.7),
-    weekday: date.getDay(),
-  };
-  weatherCache.set(key, w);
-  return w;
+function collect(stats, key, sum, count, min, max) {
+  const item = stats[key] ??= { sum: 0, count: 0, min: Infinity, max: -Infinity };
+  item.sum += sum;
+  item.count += count;
+  item.min = Math.min(item.min, min);
+  item.max = Math.max(item.max, max);
 }
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const round = (v, d = 1) => (v == null ? null : Math.round(v * 10 ** d) / 10 ** d);
-
-function airReading(st, w, r, hourFactor = 1) {
-  const p = { pm25: 12, no2: 30, ...st.profile };
-  const weekend = w.weekday === 0 || w.weekday === 6 ? 0.82 : 1;
-  const pm25 = clamp(p.pm25 * (0.55 + w.stagnation * 0.55) * (1 - w.rain * 0.12) * hourFactor + wobble(r) * 2.2, 2, 160);
-  const pm10 = pm25 * (1.55 + r() * 0.35) + wobble(r) * 2;
-  const no2 = clamp(p.no2 * weekend * (0.7 + w.stagnation * 0.35) * hourFactor + wobble(r) * 4, 3, 200);
-  const so2 = clamp(2.2 + (p.pm25 > 20 ? 3.5 : 0.8) * w.stagnation + wobble(r) * 0.8, 0.5, 60);
-  const o3 = clamp(52 - no2 * 0.45 + (w.temp - 8) * 1.4 + wobble(r) * 6, 6, 160);
-  const co2 = clamp(418 + no2 * 0.55 + w.stagnation * 9 + wobble(r) * 5, 405, 620);
-  return {
-    pm25: round(pm25),
-    pm10: round(pm10),
-    no2: round(no2),
-    so2: round(so2),
-    o3: round(o3),
-    co2: Math.round(co2),
-    aqi: computeAqi(pm25, pm10),
-  };
-}
-
-function waterReading(st, w, r, doy) {
-  const p = { sat: 0.85, turb: 8, tds: 300, ph: 7.4, ...st.profile };
-  const waterTemp = 11 + 5.8 * Math.cos((TAU * (doy - 215)) / 365) + wobble(r) * 0.6;
-  const doSat = 14.6 - 0.39 * waterTemp + 0.007 * waterTemp ** 2;
-  const dissolved = doSat * clamp(p.sat - w.rain * 0.03 + wobble(r) * 0.03, 0.4, 1.05);
-  const turbidity = clamp(p.turb * (1 + w.rain * 0.9) + wobble(r) * 1.4, 0.5, 220);
-  const tds = clamp(p.tds * (1 - w.rain * 0.08) + wobble(r) * 14, 40, 1500);
-  const ph = clamp(p.ph + wobble(r) * 0.12 - w.rain * 0.05, 5.5, 9.5);
-  return {
-    waterTemp: round(waterTemp),
-    do: round(dissolved),
-    turbidity: round(turbidity),
-    tds: Math.round(tds),
-    ph: round(ph, 2),
-    wqi: waterQualityIndex({ ph, dissolved, doSat, turbidity, tds }),
-  };
-}
-
-// Weighted sub-index score (0 to 100, higher is better). Weights are a
-// simplified take on the NSF-WQI approach and are documented in the report.
-export function waterQualityIndex({ ph, dissolved, doSat, turbidity, tds }) {
-  const phScore = ph >= 7 && ph <= 8 ? 100 : clamp(100 - Math.abs(ph - 7.5) * 55, 0, 100);
-  const doScore = clamp((dissolved / doSat) * 105, 0, 100);
-  const turbScore = clamp(100 - Math.max(0, turbidity - 4) * 2.6, 0, 100);
-  const tdsScore = clamp(100 - Math.max(0, tds - 200) * 0.14, 0, 100);
-  return Math.round(phScore * 0.25 + doScore * 0.35 + turbScore * 0.25 + tdsScore * 0.15);
-}
-
-function climateReading(st, w, r) {
-  const heat = st.profile?.heat ?? 0;
-  const temp = w.temp + heat + wobble(r) * 0.6;
-  const spread = Math.max(2, w.range + wobble(r));
-  return {
-    temp: round(temp),
-    tempMax: round(temp + spread * 0.55),
-    tempMin: round(temp - spread * 0.45),
-    humidity: Math.round(clamp(w.humidity - heat * 2 + wobble(r) * 2, 35, 100)),
-  };
-}
-
-function noiseReading(st, w, r, hourFactor = 1) {
-  const base = st.profile?.noise ?? 58;
-  const weekend = w.weekday === 0 || w.weekday === 6 ? -1.6 : 0;
-  const noise = base + weekend + (hourFactor - 1) * 9 + wobble(r) * 1.6;
-  const peak = noise + (st.profile?.peaky ? 24 + r() * 8 : 14 + r() * 7);
-  return { noise: round(noise), noisePeak: round(peak) };
-}
-
-function readingFor(st, date, hour = null) {
-  const w = weather(date);
-  const tag = hour == null ? isoDate(date) : `${isoDate(date)}-${hour}`;
-  const r = seeded(`${st.id}-${tag}`);
-  const doy = dayOfYear(date);
-  // Traffic-shaped diurnal curve: low overnight, peaks at commuter hours.
-  const traffic =
-    hour == null
-      ? 1
-      : 0.6 + 0.5 * Math.exp(-((hour - 8.5) ** 2) / 4) + 0.55 * Math.exp(-((hour - 17.5) ** 2) / 5) + (hour > 6 && hour < 22 ? 0.2 : 0);
-  const out = {};
-  const g = st.groups;
-  if (g.includes('air')) Object.assign(out, airReading(st, w, r, traffic));
-  if (g.includes('water')) Object.assign(out, waterReading(st, w, r, doy));
-  if (g.includes('climate')) {
-    const c = climateReading(st, w, r);
-    if (hour != null) {
-      const diurnal = Math.cos((TAU * (hour - 15)) / 24);
-      c.temp = round(c.temp + diurnal * (c.tempMax - c.tempMin) * 0.5);
-      c.humidity = Math.round(clamp(c.humidity - diurnal * 8, 35, 100));
+function periodRows(rows, size) {
+  const periods = new Map();
+  for (const row of rows) {
+    const ts = Math.floor(row.ts / size) * size;
+    if (!periods.has(ts)) periods.set(ts, { ts, stats: {} });
+    const { stats } = periods.get(ts);
+    for (const [key, sum] of Object.entries(row.sum)) {
+      collect(stats, key, sum, row.count, row.min[key], row.max[key]);
     }
-    Object.assign(out, c);
   }
-  if (g.includes('noise')) Object.assign(out, noiseReading(st, w, r, traffic));
-  return out;
+  return [...periods.values()].sort((a, b) => a.ts - b.ts).map(row => {
+    for (const [key, stat] of Object.entries(row.stats)) row[key] = stat.sum / stat.count;
+    return row;
+  });
 }
 
-function isDropped(st, date, hourTs = null) {
-  if (!st.groups.length) return true;
-  if (st.installed && isoDate(date) < st.installed) return true;
-  const now = Date.now();
-  if (st.status === 'offline') {
-    const cutoff = now - (st.offlineDays ?? 1) * 86400000;
-    const ts = hourTs ?? date.getTime() + 43200000;
-    if (ts > cutoff) return true;
+export function attachHistory(stations, summary) {
+  if (!stations || !summary) return stations;
+  const indexed = new Map();
+  for (const row of summary.rows) {
+    if (!indexed.has(row.sensorId)) indexed.set(row.sensorId, []);
+    indexed.get(row.sensorId).push(row);
   }
-  // Occasional short gaps so charts show how missing data is handled.
-  const r = seeded(`gap-${st.id}-${isoDate(date)}`);
-  return hourTs == null && r() < 0.012;
-}
-
-const dailyCache = new Map();
-
-export function dailySeries(st) {
-  const key = `${st.id}|${st.installed}|${st.status}|${st.groups.join(',')}`;
-  if (dailyCache.has(key)) return dailyCache.get(key);
-  const rows = [];
-  for (let i = HISTORY_DAYS - 1; i >= 0; i--) {
-    const date = addDays(TODAY, -i);
-    const dropped = isDropped(st, date);
-    rows.push({ date: isoDate(date), ts: date.getTime(), missing: dropped, ...(dropped ? {} : readingFor(st, date)) });
-  }
-  dailyCache.set(key, rows);
-  return rows;
-}
-
-const hourlyCache = new Map();
-
-export function hourlySeries(st) {
-  const key = `${st.id}|${st.installed}|${st.status}|${st.groups.join(',')}`;
-  if (hourlyCache.has(key)) return hourlyCache.get(key);
-  const now = new Date();
-  now.setMinutes(0, 0, 0);
-  const rows = [];
-  for (let i = 47; i >= 0; i--) {
-    const t = new Date(now.getTime() - i * 3600000);
-    const day = startOfDay(t);
-    const dropped = isDropped(st, day, t.getTime());
-    rows.push({ ts: t.getTime(), missing: dropped, ...(dropped ? {} : readingFor(st, day, t.getHours())) });
-  }
-  hourlyCache.set(key, rows);
-  return rows;
+  const cutoff = startOfDay(summary.asOf).getTime() - 2 * day;
+  return stations.map(st => {
+    const rows = st.sensors.flatMap(sensor => indexed.get(sensor.id) ?? []);
+    return { ...st, daily: periodRows(rows, day), hourly: periodRows(rows.filter(r => r.ts >= cutoff), hour) };
+  });
 }
 
 export function latestReading(st) {
@@ -207,9 +71,13 @@ export function resolveRange(range) {
   if (range.preset === 'custom') {
     return { start: startOfDay(range.start), end: startOfDay(range.end), hourly: false };
   }
-  if (range.preset === '24h') return { start: TODAY, end: TODAY, hourly: true };
+  if (range.preset === '24h' || range.preset === '__prevDay') {
+    const end = Math.floor(Date.now() / hour) * hour - (range.preset === '__prevDay' ? day : 0);
+    return { start: new Date(end - 23 * hour), end: new Date(end), hourly: true };
+  }
+  const today = startOfDay(Date.now());
   const days = { '7d': 7, '30d': 30, '90d': 90 }[range.preset] ?? 7;
-  return { start: addDays(TODAY, -(days - 1)), end: TODAY, hourly: false };
+  return { start: addDays(today, -(days - 1)), end: today, hourly: false };
 }
 
 export function previousRange(range) {
@@ -224,45 +92,45 @@ export function rangeLabel(range) {
   return RANGE_PRESETS.find((p) => p.id === range.preset)?.label ?? '';
 }
 
-function rowsInRange(st, range) {
-  if (range.preset === '__prevDay') {
-    return hourlySeries(st).slice(0, 24);
-  }
+export function rowsFor(st, range) {
   const { start, end, hourly } = resolveRange(range);
-  if (hourly) return hourlySeries(st).slice(24);
-  const s = start.getTime();
-  const e = end.getTime();
-  return dailySeries(st).filter((r) => r.ts >= s && r.ts <= e);
+  const rows = hourly ? st.hourly : st.daily;
+  return (rows ?? []).filter(row => row.ts >= +start && row.ts <= +end);
 }
 
-const mean = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null);
-
-// Average each metric across the given stations for every time bucket.
-export function buildSeries(stationList, metrics, range, bucketDays = 1) {
-  const { hourly } = resolveRange(range);
-  const perStation = stationList.map((st) => rowsInRange(st, range));
-  const len = Math.max(0, ...perStation.map((r) => r.length));
-  const out = [];
-  for (let i = 0; i < len; i += bucketDays) {
-    const ref = perStation.find((r) => r[i])?.[i];
-    if (!ref) continue;
-    const row = {
-      ts: ref.ts,
-      label: hourly ? fmtTime(ref.ts) : fmtDay(ref.ts),
-    };
-    for (const m of metrics) {
-      const vals = [];
-      perStation.forEach((rows) => {
-        for (let j = i; j < Math.min(i + bucketDays, rows.length); j++) {
-          const v = rows[j]?.[m];
-          if (v != null) vals.push(v);
-        }
-      });
-      row[m] = vals.length ? round(mean(vals), m === 'ph' ? 2 : 1) : null;
-    }
-    out.push(row);
+function combine(rows, metric) {
+  const key = metric === 'tempMin' || metric === 'tempMax' ? 'temp' : metric;
+  const totals = {};
+  for (const row of rows) {
+    const item = row.stats[key];
+    if (item) collect(totals, key, item.sum, item.count, item.min, item.max);
   }
-  return out;
+  const stat = totals[key];
+  if (!stat) return { avg: null, min: null, max: null, count: 0 };
+  return { avg: stat.sum / stat.count, min: stat.min, max: stat.max, count: stat.count };
+}
+
+// Join by UTC timestamp. Missing station-days must never shift subsequent points.
+export function buildSeries(stations, metrics, range, bucketDays = 1) {
+  const { start, end, hourly } = resolveRange(range);
+  const step = hourly ? hour : day * bucketDays;
+  const bins = Array.from({ length: Math.floor((end - start) / step) + 1 }, () => []);
+  for (const st of stations) {
+    for (const row of rowsFor(st, range)) bins[Math.floor((row.ts - start) / step)]?.push(row);
+  }
+  let populated = false;
+  const series = bins.map((rows, i) => {
+    const ts = +start + i * step;
+    const point = { ts, label: hourly ? fmtTime(ts) : fmtDay(ts) };
+    for (const key of metrics) {
+      const stat = combine(rows, key);
+      const value = key === 'tempMax' ? stat.max : key === 'tempMin' ? stat.min : stat.avg;
+      point[key] = value == null ? null : Number(value.toFixed(key === 'ph' ? 2 : 1));
+      if (value != null) populated = true;
+    }
+    return point;
+  });
+  return populated ? series : [];
 }
 
 // Automatically bucket long daily ranges so charts stay readable.
@@ -275,33 +143,21 @@ export function autoBucket(range) {
   return 1;
 }
 
-export function summarize(stationList, metric, range) {
-  const vals = [];
-  stationList.forEach((st) =>
-    rowsInRange(st, range).forEach((r) => {
-      if (r[metric] != null) vals.push(r[metric]);
-    }),
-  );
-  if (!vals.length) return { avg: null, min: null, max: null, count: 0 };
-  return {
-    avg: mean(vals),
-    min: Math.min(...vals),
-    max: Math.max(...vals),
-    count: vals.length,
-  };
+export function summarize(stations, metric, range) {
+  return combine(stations.flatMap(st => rowsFor(st, range)), metric);
 }
 
 export function latestAverage(stationList, metric) {
   const vals = stationList
     .map((st) => latestReading(st)?.[metric])
     .filter((v) => v != null);
-  return vals.length ? mean(vals) : null;
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 }
 
 export function stationsFor(stationList, group) {
-  return stationList.filter((s) => s.groups.includes(group));
+  return stationList.filter((s) => s.sensors.some(sensor => sensor.group === group));
 }
 
-export function reportingStations(stationList) {
-  return stationList.filter((s) => s.status === 'active' && s.latest);
+export function reportingStations(stationList, metric) {
+  return stationList.filter((s) => s.status === 'active' && s.latest && (!metric || s.latest[metric] != null));
 }

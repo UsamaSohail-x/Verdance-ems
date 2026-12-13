@@ -53,7 +53,7 @@ export default function MetricCard({ icon: Icon, label, value, unit, decimals = 
                   </linearGradient>
                 </defs>
                 <YAxis hide domain={['dataMin', 'dataMax']} />
-                <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.6} fill={`url(#spark-${label.replace(/\W/g, '')})`} isAnimationActive={false} connectNulls />
+                <Area type="monotone" dataKey="v" stroke={color} strokeWidth={1.6} fill={`url(#spark-${label.replace(/\W/g, '')})`} isAnimationActive={false} dot={{ r: 2 }} />
               </AreaChart>
             </ResponsiveContainer>
           )}
