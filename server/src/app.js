@@ -9,8 +9,10 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady, auth, stations, sensors, rules, simulator, notifyAlerts = async () => {} }) {
+export function createApp({ clientOrigin, databaseReady, auth, stations, sensors, rules, simulator, notifyAlerts = async () => {}, northflankProxy = false }) {
   const app = express();
+  // Trust only the immediate reverse proxy on Northflank. Local traffic connects directly.
+  if (northflankProxy) app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use((_req, res, next) => {

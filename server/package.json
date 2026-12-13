@@ -10,6 +10,8 @@
     "init:secret": "node scripts/init-secret.js",
     "migrate:sensors": "node scripts/migrate-sensors.js",
     "seed:stations": "node scripts/seed-stations.js",
+    "seed:demo": "node scripts/seed-stations.js --demo",
+    "admin:demo": "node scripts/admin.js --demo",
     "admin": "node scripts/admin.js",
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",

@@ -2,6 +2,36 @@
 
 The API manages registration, login, profile changes, revocation and shared monitoring stations and sensors. Node.js simulates current readings. Use fictitious accounts and separate test passwords. Keep the original .env private.
 
+## Hosted demonstration preparation
+
+Keep local development in verdance_dev. Use a separate Atlas user with readWrite limited to verdance_demo on the same cluster for the hosted application. Run `git check-ignore server/.env.demo` at the repository root before creating this private file. It should print the file path.
+
+Create `server/.env.demo` with these three settings. Replace the host and the password value, keeping the literal marker in the URI. Do not put a password in the URI.
+
+```dotenv
+MONGODB_URI=mongodb+srv://verdance_hosted:<db_password>@<cluster-host>/?retryWrites=true&w=majority
+MONGODB_PASSWORD="replace-locally"
+MONGODB_DB=verdance_demo
+```
+
+Run `npm.cmd --prefix server run seed:demo` locally for the initial inventory. Expect 13 stations and 25 sensors. This command restores any missing seeded stations so keep it out of the start command. Accounts, readings and alert rules start empty. Development commands continue to target verdance_dev.
+
+### Northflank Sandbox
+
+Use one combined service for the API, connected to the main branch. Use the Dockerfile at `/server/Dockerfile` with build context `/server`. The image only copies production dependencies and server source. Leave the start command as the image default. Use one instance with a public HTTP port of 8080. Northflank terminates TLS. The same public HTTPS host handles API and WebSocket connections. The frontend VITE_API_URL must end in /api.
+
+Set runtime variables for the three demo connection settings above, a new JWT_SECRET of 64 random hexadecimal characters, and CLIENT_ORIGIN matching the exact Vercel origin without a trailing slash. Use the raw database password without dotenv quotes. Do not add these as build arguments. The image supplies NODE_ENV=production and PORT=8080. Northflank injects NF_PROJECT_ID. The API trusts only the last hop for client addressing behind Northflank's public ingress.
+
+Check liveness at /api/health and database readiness at /api/ready. If the database is unreachable, inspect Atlas access and the service logs. In the running service terminal, the following optional command contacts an external IP echo service over HTTPS to display the current outbound IPv4 address. It sends no application credentials.
+
+```sh
+node -e "require('node:https').get('https://checkip.amazonaws.com',{family:4},r=>r.pipe(process.stdout))"
+```
+
+Add only the observed IPv4 address in Atlas. A shared address may change or differ for traffic to Atlas. Recheck after restarts or redeploys, remove obsolete entries and verify /api/ready again. The free plan cannot guarantee a fixed source IP. Do not open Atlas to all addresses. Dedicated egress is a paid option.
+
+After registering your own demo account through the hosted frontend, an authorised operator can run `npm.cmd --prefix server run admin:demo -- grant` locally. Confirm the account email, matching ID from verdance_demo and the role change. Use `revoke` to remove access. These tools do not run on the hosted server.
+
 ## Local setup
 
 Use Node.js 26 to match the CI workflow. Open PowerShell at the repository root. If both lockfiles are already installed, skip the dependency installation command below.

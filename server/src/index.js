@@ -40,6 +40,7 @@ const simulator = createSimulator({
   loadStations: async () => (await mongoStations.list()).map(presentStation),
 });
 const app = createApp({
+  northflankProxy: process.env.NODE_ENV === 'production' && Boolean(process.env.NF_PROJECT_ID),
   simulator,
   notifyAlerts: () => stream.alertsChanged(),
   stations: mongoStations,

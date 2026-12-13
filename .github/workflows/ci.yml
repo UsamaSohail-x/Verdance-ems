@@ -43,6 +43,26 @@ jobs:
         run: npm run test:socket
       - name: Integration tests on disposable MongoDB
         run: npm --prefix server run test:integration
+      - name: Check Northflank API image
+        run: |
+          docker build -t verdance-api:ci ./server
+          docker run --rm -i --network none verdance-api:ci node --input-type=module - <<'NODE'
+          import assert from 'node:assert/strict';
+          import { existsSync } from 'node:fs';
+          import { once } from 'node:events';
+          import { createApp } from './src/app.js';
+          assert.notEqual(process.getuid(), 0);
+          assert.equal(existsSync('.env') || existsSync('.env.demo'), false);
+          const server = createApp({ northflankProxy: true }).listen(8080, '127.0.0.1');
+          await once(server, 'listening');
+          try {
+            const response = await fetch('http://127.0.0.1:8080/api/health');
+            assert.equal(response.status, 200);
+            assert.deepEqual(await response.json(), { status: 'ok' });
+          } finally {
+            server.close();
+          }
+          NODE
       - name: Build and check the Vercel output
         env:
           VITE_API_URL: https://api.example.invalid/api
