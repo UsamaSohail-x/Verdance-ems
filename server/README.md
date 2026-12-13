@@ -1,6 +1,6 @@
-# Verdance · Step 13
+# Verdance account API
 
-This adds a local Express API and a read-only MongoDB ping. It does not create collections, seed data, change the existing dashboard or authenticate application users. The original frontend still stores demo credentials in the browser. Do not use a real password on its login or registration pages.
+The API manages registration, login, profile changes and revocation. Environmental monitoring is still the local simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
 
 ## Local setup
 
@@ -8,12 +8,12 @@ Use a recent Node.js LTS version, preferably 24. Open PowerShell at the Verdance
 
 ```powershell
 git check-ignore server/.env
-npm.cmd --prefix server install
+npm.cmd --prefix server ci
 if (!(Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
 code server/.env
 ```
 
-The first command must print server/.env. If it does not, fix the ignore rule before creating a file with credentials. If the code command is unavailable, open server/.env from the VS Code Explorer. This first installation creates server/package-lock.json. Review and commit that lockfile with the server code later. Use npm ci for subsequent clean installations.
+The first command must print server/.env. If it does not, fix the ignore rule before creating a file with credentials. If the code command is unavailable, open server/.env from the VS Code Explorer. The server has its own lockfile. Install dependencies at both the root and in server on a clean checkout.
 
 ## Private settings
 
@@ -21,6 +21,25 @@ The first command must print server/.env. If it does not, fix the ignore rule be
 2. In server/.env, replace <cluster-host> with that host. Replace verdance_dev before the colon with your actual Atlas database username if it differs. Keep the literal marker <db_password> inside MONGODB_URI. Leave the database path empty before the question mark. The database name comes from MONGODB_DB.
 3. Replace replace-locally in MONGODB_PASSWORD with the raw database user's password, inside quotes. Use a quote style that does not occur in the password. The server encodes this password once. Do not use your Atlas account password. Never put secrets in the frontend, a command, Git, chat or a screenshot. Only the public API address may use the VITE_ prefix.
 4. Save the file privately and close the editor tab before capturing any evidence. The root .env.example is optional reference. The client already defaults to the correct local API URL.
+
+5. Run `npm.cmd --prefix server run init:secret` from the root after setting up the private database configuration. This appends a random 32-byte signing key only if the setting is absent. Never share server/.env. On hosting, configure an independent 64-character random hexadecimal JWT_SECRET privately.
+
+## Account behaviour
+
+Use the same 127.0.0.1 origin for both the API and Vite. Register on /register with a disposable email address and a unique test passphrase (15 characters minimum, at most 72 UTF-8 bytes). Existing browser accounts are removed on startup. There is no migration of old passwords. New accounts start as Public Viewer. No web request can set roles. Do not edit a live user to test authorisation. Tests exercise both role paths with isolated fixtures.
+
+The server uses a unique normalised email, bcrypt cost 12 and a 15-minute signed bearer token. Roles come from the current database record. Logging out increments the account session version and invalidates all issued tokens. The UI keeps its token in memory, so refresh requires sign-in. Another open tab can still display its local prototype until the next protected request or expiry. Only own profile name, organisation, phone and bio are editable. Email changes, password recovery, external delivery and two-factor authentication are unavailable.
+
+| Request | Expected result |
+|---|---|
+| POST /api/auth/register | 201 and viewer session, invalid fields 400, duplicate 409 |
+| POST /api/auth/login | 200 and session or generic 401 |
+| GET /api/me | Own safe profile or 401 |
+| PATCH /api/me | Own updated profile, rejects role and email changes |
+| POST /api/auth/logout | 204 and all previous sessions revoked |
+| GET /api/admin/account-count | Administrators only, returns count, viewer receives 403 |
+
+Rate limiting is per IP, in memory, shared between login and registration. It allows 15 failed requests in 15 minutes. Reassess trusted proxy configuration, common networks, distributed limiting and production HTTPS before deployment. Tokens in memory still require protection against injected scripts. Limit database scope to the development database. The server needs permission to create the users collection and unique email index.
 
 ## Checks
 
@@ -33,7 +52,7 @@ npm.cmd run build
 npm.cmd --prefix server start
 ```
 
-The automated tests inject fake database responses. They can pass without Atlas. Keep the server terminal open. After MongoDB connected appears, open a second terminal at the same root and run:
+Default tests use an isolated user store, real bcrypt at reduced test cost, real JWT verification and HTTP requests. They can pass without Atlas. The separate npm run test:mongo script requires TEST_MONGO_PORT for a disposable MongoDB on 127.0.0.1. It uses production hashing cost, creates a randomly named test database, reconnects, verifies persistence and removes only that database. It never loads .env. Keep the server terminal open. After Account service ready appears, open a second terminal at the same root and run:
 
 ```powershell
 npm.cmd --prefix server run check:live
@@ -44,7 +63,7 @@ Stop an older Vite process with Ctrl+C in its own terminal first if it occupies 
 
 - GET /api/health on port 5000 returns 200 when Express can answer.
 - GET /api/ready returns 200 only when the selected MongoDB connection answers a ping. HTTP 503 means API up, database unavailable. A ping does not prove write access.
-- A browser request from another origin returns 403. CORS does not grant authorisation. The only published routes in this step are readiness and health.
+- A browser request from another origin returns 403. CORS does not grant authorisation. Account routes have separate token and role checks.
 - A fresh connection can take a moment. An initial failure retries after 15 seconds. Check your current IP access entry, host and database user. Restart after changing .env. Do not allow every IP or disable TLS.
 - If the page fails but the terminal passes, verify the exact origin, VITE_API_URL and Vite port. A 503 will be shown separately from a browser/network failure.
 

@@ -1,3 +1,4 @@
+import { AppProvider } from './context/AppContext';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
@@ -22,8 +23,8 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 function RequireAuth({ children }) {
   const { user } = useAuth();
   const location = useLocation();
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  return children;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search + location.hash }} />;
+  return <AppProvider key={user.id} userId={user.id}>{children}</AppProvider>;
 }
 
 function GuestOnly({ children }) {

@@ -1,6 +1,6 @@
 # Verdance: Environmental Monitoring System
 
-A React frontend prototype for monitoring air quality, water quality, temperature and humidity, and noise across a network of 13 stations in Greater Manchester. It was built as a university project.
+A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a network of 13 stations in Greater Manchester. It was built as a university project.
 
 All readings are simulated. A seeded generator in `src/data/environmentalData.js` produces them in the browser, so values are stable between reloads but are not measurements from real sensors. The interface labels this on every page.
 
@@ -14,17 +14,14 @@ All readings are simulated. A seeded generator in `src/data/environmentalData.js
 - Monitoring locations page with an interactive Leaflet map, search, filters and station details; administrators can add, edit, change status of and remove stations
 - Alerts page with severity, category and read-state filters, search, mark as read or unread, and dismiss
 - Reports page with period summaries, comparison against the previous period, per-group reports, print to PDF and CSV or JSON export
-- Demo sign-in, registration and password reset screens with validation
-- Settings for profile, role, notification preferences, thresholds, units (°C or °F) and security
+- Server-side sign-in, registration and profile management with MongoDB, bcrypt and short-lived JWTs
+- Settings for profile, read-only role, local thresholds, units (°C or °F) and security
 - Global search (press `/`), a global date range (24 hours, 7, 30 or 90 days, or a custom range), a collapsible sidebar and a mobile navigation drawer
 
-## Demo account
+## Accounts
 
-| Email | Password |
-| --- | --- |
-| demo@verdance.app | monitor2026 |
-
-You can also register a new account. Accounts are stored in the browser's local storage only. Do not use a real password.
+Follow [server setup](server/README.md) before starting the frontend. Register a new test identity. The prototype password store is removed on startup. Do not use real credentials or personal data.
+The frontend keeps access tokens in memory. A refresh requires another login. Sign out invalidates all active tokens for the account.
 
 ## Tech stack
 
@@ -32,17 +29,17 @@ React 18, Vite 5, Tailwind CSS 3, React Router 6, Recharts 2, Leaflet with React
 
 ## Getting started
 
-Requires Node.js 18 or later.
+Use Node.js 24 LTS or another supported runtime compatible with both package files.
 
 ```bash
 npm install
 ```
 
 ```bash
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-The development server runs at http://localhost:5173.
+The development server runs at http://127.0.0.1:5173.
 
 ## Production build
 
@@ -56,26 +53,9 @@ npm run preview
 
 The build is written to `dist/`.
 
-## Deploying to Vercel
+## Hosting
 
-The repository includes `vercel.json`, which rewrites every non-asset path to `index.html` so that refreshing a nested route such as `/locations/VD-AQ-103` works.
-
-Using the Vercel dashboard:
-
-1. Push this folder to a GitHub repository.
-2. In Vercel, choose Add New > Project and import the repository.
-3. Vercel detects Vite. Keep the defaults: build command `npm run build`, output directory `dist`.
-4. Select Deploy.
-
-Using the Vercel CLI:
-
-```bash
-npm install -g vercel
-```
-
-```bash
-vercel --prod
-```
+Keep this development version local. A deployed frontend will require a separately hosted API, HTTPS, an explicit VITE_API_URL and matching CLIENT_ORIGIN. The monitoring data still runs locally.
 
 ## Project structure
 
@@ -83,7 +63,7 @@ vercel --prod
 src/
   components/   Shared UI: Sidebar, Topbar, MetricCard, ChartCard, DataTable,
                 AlertItem, MapView, Modal, Dropdown, DateRangePicker and more
-  context/      AuthContext (demo auth) and AppContext (range, stations,
+  context/      AuthContext (JWT sessions) and AppContext (range, stations,
                 alerts, settings, notifications)
   data/         Station list, alert seed data and the reading generator
   layouts/      DashboardLayout and AuthLayout
@@ -93,9 +73,8 @@ src/
 
 ## Limitations
 
-- No backend. Data, accounts and settings live in the browser.
-- Authentication is a demonstration and is not secure.
-- Email and SMS notification settings are stored but nothing is sent.
+- The backend manages accounts. Station edits, readings, alert read flags and display preferences remain local to each browser account for now.
+- Password recovery, password changes, two-factor authentication and message delivery are disabled.
 - Station names refer to real places, but no monitoring hardware is installed there.
 
 ## Credits

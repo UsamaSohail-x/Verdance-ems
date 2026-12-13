@@ -93,7 +93,7 @@ function ProfileMenu() {
                 navigate('/login');
               }}
             >
-              <LogOut size={15} /> Sign out
+              <LogOut size={15} /> Sign out on all devices
             </button>
           </div>
         </div>

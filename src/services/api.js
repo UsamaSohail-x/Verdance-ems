@@ -11,3 +11,26 @@ export async function getApiStatus() {
   if (result.status !== 'ready') throw new Error('Unexpected readiness response.');
   return result.status;
 }
+
+export async function accountRequest(path, { method = 'GET', body, token } = {}) {
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let response;
+  try {
+    response = await fetch(apiBase + path, {
+      method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
+      cache: 'no-store', redirect: 'error',
+    });
+  } catch {
+    throw new Error('Cannot reach the account service. Check the connection and try again.');
+  }
+  if (response.status === 204) return null;
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.error || 'Account service unavailable. Please try again.');
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}

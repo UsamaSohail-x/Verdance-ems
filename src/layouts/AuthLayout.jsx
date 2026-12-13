@@ -8,7 +8,7 @@ export default function AuthLayout({ children, image, imageAlt, quote }) {
         <div className="flex flex-1 items-center py-10">
           <div className="mx-auto w-full max-w-[400px]">{children}</div>
         </div>
-        <p className="text-[11.5px] text-ink-muted">University frontend prototype. Sign-in is a demonstration and all environmental readings are simulated.</p>
+        <p className="text-[11.5px] text-ink-muted">University project. All environmental data is simulated. Use a unique test password.</p>
       </div>
       <div className="relative hidden overflow-hidden lg:block">
         <img src={image} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover" />

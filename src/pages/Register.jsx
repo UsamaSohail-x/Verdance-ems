@@ -2,47 +2,37 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
-import PasswordInput, { StrengthMeter, passwordStrength } from '../components/PasswordInput';
-import Dropdown from '../components/Dropdown';
+import PasswordInput, { StrengthMeter } from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
 import { useDocumentTitle } from '../utils/hooks';
-
-const ROLES = [
-  { value: 'Environmental Administrator', label: 'Environmental Administrator', hint: 'Manage stations and alerts' },
-  { value: 'Environmental Researcher', label: 'Environmental Researcher', hint: 'Analyse trends and export data' },
-  { value: 'City Authority Officer', label: 'City Authority Officer', hint: 'Review compliance and reports' },
-  { value: 'Public Viewer', label: 'Member of the public', hint: 'View local conditions' },
-];
 
 export default function Register() {
   useDocumentTitle('Create account');
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', organisation: '', role: ROLES[1].value, password: '', confirm: '', terms: false });
+  const [form, setForm] = useState({ name: '', email: '', organisation: '', password: '', confirm: '', terms: false });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const errs = {};
     if (form.name.trim().length < 2) errs.name = 'Enter your full name.';
     if (!/^\S+@\S+\.\S+$/.test(form.email)) errs.email = 'Enter a valid email address.';
-    if (form.password.length < 8) errs.password = 'Use at least 8 characters.';
-    else if (passwordStrength(form.password) < 2) errs.password = 'Add a number, symbol or capital letter.';
+    if (Array.from(form.password).length < 15) errs.password = 'Use at least 15 characters.';
+    else if (new TextEncoder().encode(form.password).length > 72) errs.password = 'Use at most 72 UTF-8 bytes.';
     if (form.confirm !== form.password) errs.confirm = 'Passwords do not match.';
-    if (!form.terms) errs.terms = 'Confirm you understand this is a demo.';
+    if (!form.terms) errs.terms = 'Confirm that you understand the data is simulated.';
     setErrors(errs);
     setFormError('');
     if (Object.keys(errs).length) return;
     setBusy(true);
-    setTimeout(() => {
-      const res = register(form);
-      setBusy(false);
-      if (!res.ok) return setFormError(res.error);
-      navigate('/', { replace: true });
-    }, 400);
+    const res = await register(form);
+    setBusy(false);
+    if (!res.ok) return setFormError(res.error);
+    navigate('/', { replace: true });
   };
 
   const input = (k, label, type = 'text', ac) => (
@@ -60,12 +50,12 @@ export default function Register() {
       quote={
         <>
           <p className="font-display text-[22px] font-semibold leading-snug">One account for researchers, city officers and the public.</p>
-          <p className="mt-3 text-[13.5px] text-white/75">Your role sets what you can manage. You can change it later in Settings.</p>
+          <p className="mt-3 text-[13.5px] text-white/75">New accounts start with viewing access. Only an authorised operator can assign additional permissions.</p>
         </>
       }
     >
       <h1 className="text-[26px] font-semibold">Create an account</h1>
-      <p className="mt-1.5 text-[13.5px] text-ink-muted">Demo registration. The account is saved only in this browser.</p>
+      <p className="mt-1.5 text-[13.5px] text-ink-muted">Your account will be saved in the Verdance database.</p>
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">
         {formError && <p role="alert" className="rounded-lg border border-critical/25 bg-critical/[0.07] px-3.5 py-2.5 text-[13px] text-critical">{formError}</p>}
         {input('name', 'Full name', 'text', 'name')}
@@ -74,12 +64,13 @@ export default function Register() {
           {input('organisation', 'Organisation (optional)', 'text', 'organization')}
           <div>
             <p className="label">Role</p>
-            <Dropdown value={form.role} onChange={(role) => setForm((f) => ({ ...f, role }))} options={ROLES} width="w-72" align="right" />
+            <p className="input flex items-center bg-sage-mist">Public Viewer</p>
           </div>
         </div>
         <div>
           <label htmlFor="r-password" className="label">Password</label>
           <PasswordInput id="r-password" value={form.password} onChange={set('password')} error={errors.password} autoComplete="new-password" />
+          <p className="mt-1 text-xs text-ink-muted">Use 15 or more characters, up to 72 UTF-8 bytes.</p>
           <StrengthMeter password={form.password} />
           {errors.password && <p className="field-error">{errors.password}</p>}
         </div>
@@ -91,7 +82,7 @@ export default function Register() {
         <div>
           <label className="flex cursor-pointer items-start gap-2 text-[13px] text-ink-soft">
             <input type="checkbox" checked={form.terms} onChange={set('terms')} className="mt-0.5 h-4 w-4 accent-[#174D3A]" />
-            I understand this is a prototype with simulated data, and I will not use a real password.
+            I understand the environmental data is simulated and have chosen a unique test password.
           </label>
           {errors.terms && <p className="field-error">{errors.terms}</p>}
         </div>

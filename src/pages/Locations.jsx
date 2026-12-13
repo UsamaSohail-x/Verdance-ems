@@ -148,7 +148,7 @@ export default function Locations() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [confirm, setConfirm] = useState(false);
-  const canManage = /admin/i.test(user?.role ?? '');
+  const canManage = user?.role === 'Environmental Administrator';
 
   const selected = stations.find((s) => s.id === stationId) ?? null;
   const select = (id) => navigate(id ? `/locations/${id}` : '/locations');

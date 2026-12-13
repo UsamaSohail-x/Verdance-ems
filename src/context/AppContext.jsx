@@ -9,35 +9,28 @@ const AppContext = createContext(null);
 const DEFAULT_SETTINGS = {
   tempUnit: 'C',
   compactSidebar: false,
-  notifyEmail: true,
-  notifySms: false,
-  notifyPush: true,
-  notifyCritical: true,
-  notifyWarning: true,
-  notifyInfo: false,
-  digest: 'daily',
   aqiThreshold: 100,
   noiseThreshold: 70,
   defaultRange: '7d',
-  twoFactor: false,
 };
 
-export function AppProvider({ children }) {
-  const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load('verdance.settings', {}) }));
+export function AppProvider({ children, userId }) {
+  const key = (name) => `verdance.${userId}.${name}`;
+  const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(key('settings'), {}) }));
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
-  const [stations, setStations] = useState(() => load('verdance.stations', null) ?? seedStations);
+  const [stations, setStations] = useState(() => load(key('stations'), null) ?? seedStations);
   const [alerts, setAlerts] = useState(() => {
-    const readIds = load('verdance.alertsRead', null);
+    const readIds = load(key('alertsRead'), null);
     const list = initialAlerts();
     if (!readIds) return list;
     return list.map((a) => ({ ...a, read: readIds[a.id] ?? a.read }));
   });
   const [toasts, setToasts] = useState([]);
 
-  useEffect(() => save('verdance.settings', settings), [settings]);
-  useEffect(() => save('verdance.stations', stations), [stations]);
+  useEffect(() => save(key('settings'), settings), [settings]);
+  useEffect(() => save(key('stations'), stations), [stations]);
   useEffect(() => {
-    save('verdance.alertsRead', Object.fromEntries(alerts.map((a) => [a.id, a.read])));
+    save(key('alertsRead'), Object.fromEntries(alerts.map((a) => [a.id, a.read])));
   }, [alerts]);
 
   const notify = useCallback((message, tone = 'good') => {
@@ -73,11 +66,6 @@ export function AppProvider({ children }) {
 
   const removeStation = useCallback((id) => setStations((list) => list.filter((s) => s.id !== id)), []);
 
-  const resetDemoData = useCallback(() => {
-    setStations(seedStations);
-    setAlerts(initialAlerts());
-  }, []);
-
   // Temperature helpers that respect the user's unit preference.
   const temp = useMemo(() => {
     const f = settings.tempUnit === 'F';
@@ -105,13 +93,12 @@ export function AppProvider({ children }) {
       setAlertRead,
       markAllRead,
       dismissAlert,
-      resetDemoData,
       toasts,
       notify,
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, upsertStation, removeStation, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, resetDemoData, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, upsertStation, removeStation, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

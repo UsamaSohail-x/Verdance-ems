@@ -91,8 +91,8 @@ export default function Sidebar({ collapsed, onToggleCollapse, mobileOpen, onClo
             logout();
             navigate('/login');
           }}
-          aria-label="Sign out"
-          title="Sign out"
+          aria-label="Sign out on all devices"
+          title="Sign out on all devices"
         >
           <LogOut size={17} />
         </button>

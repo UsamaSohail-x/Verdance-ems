@@ -1,8 +1,9 @@
+import { authRouter } from './auth/routes.js';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady }) {
+export function createApp({ clientOrigin, databaseReady, auth }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -28,6 +29,15 @@ export function createApp({ clientOrigin, databaseReady }) {
     const ready = await databaseReady();
     res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
   });
+
+  if (auth) {
+    app.use('/api', (_req, res, next) => {
+      if (auth.available && !auth.available()) {
+        return res.status(503).json({ error: 'Account service unavailable. Try again shortly.' });
+      }
+      next();
+    }, authRouter(auth));
+  }
 
   app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));
   app.use((error, _req, res, _next) => {

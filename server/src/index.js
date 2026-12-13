@@ -1,3 +1,5 @@
+import { mongoUsers, User } from './auth/users.js';
+import { readJwtSecret } from './auth/session.js';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -9,16 +11,22 @@ import { checkDatabase } from './readiness.js';
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)), quiet: true });
 let config;
 try {
-  config = readConfig(process.env);
+  config = { ...readConfig(process.env), secret: readJwtSecret(process.env) };
 } catch (error) {
   console.error(error.message);
   process.exit(1);
 }
 
 mongoose.set('bufferCommands', false);
+let indexesReady = false;
 const app = createApp({
+  auth: {
+    users: mongoUsers,
+    secret: config.secret,
+    available: () => indexesReady && mongoose.connection.readyState === 1,
+  },
   clientOrigin: config.clientOrigin,
-  databaseReady: () => checkDatabase(mongoose.connection),
+  databaseReady: () => indexesReady && checkDatabase(mongoose.connection),
 });
 const server = createServer(app);
 let stopping = false;
@@ -31,11 +39,19 @@ async function connect() {
       serverSelectionTimeoutMS: 8000,
       connectTimeoutMS: 8000,
       maxPoolSize: 5,
+      autoIndex: false,
     });
-    if (stopping) await mongoose.disconnect();
+    if (stopping) {
+      await mongoose.disconnect();
+      return;
+    }
+    // Do not accept registrations before MongoDB enforces unique emails.
+    await User.createIndexes();
+    indexesReady = true;
+    console.log('Account service ready.');
   } catch {
     if (stopping) return;
-    console.error('Database connection failed. Check credentials, Atlas network access and DNS. Retrying in 15s.');
+    console.error('Connection or user index setup failed. Check credentials, Atlas network access and DNS. Retrying in 15s.');
     retryTimer = setTimeout(connect, 15000);
   }
 }

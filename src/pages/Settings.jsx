@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
-import { Bell, Laptop, Monitor, RotateCcw, Shield, Smartphone, UserRound, Building2 } from 'lucide-react';
+import { Bell, Monitor, Shield, UserRound, Building2 } from 'lucide-react';
 import PageHeader from '../components/PageHeader';
 import Toggle from '../components/Toggle';
 import Segmented from '../components/Segmented';
 import Dropdown from '../components/Dropdown';
-import PasswordInput, { StrengthMeter, passwordStrength } from '../components/PasswordInput';
-import { ConfirmDialog } from '../components/Modal';
 import StatusBadge from '../components/StatusBadge';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
@@ -22,7 +20,6 @@ const TABS = [
   { id: 'security', label: 'Security', icon: Shield },
 ];
 
-const ROLES = ['Environmental Administrator', 'Environmental Researcher', 'City Authority Officer', 'Public Viewer'];
 
 function Section({ title, description, children, footer }) {
   return (
@@ -45,7 +42,8 @@ function ProfileTab() {
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const dirty = Object.keys(form).some((k) => (user[k] ?? '') !== form[k]);
 
-  const save = (e) => {
+  const [saving, setSaving] = useState(false);
+  const save = async (e) => {
     e.preventDefault();
     const errs = {};
     if (form.name.trim().length < 2) errs.name = 'Enter your full name.';
@@ -53,7 +51,13 @@ function ProfileTab() {
     if (form.phone && !/^[+\d][\d\s()-]{6,}$/.test(form.phone)) errs.phone = 'Enter a valid phone number.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    updateProfile({ ...form, name: form.name.trim() });
+    setSaving(true);
+    const result = await updateProfile({
+      name: form.name, phone: form.phone, organisation: form.organisation, bio: form.bio,
+    });
+    setSaving(false);
+    if (!result.ok) return notify(result.error, 'critical');
+    setForm(current => Object.fromEntries(Object.entries(current).map(([k, v]) => [k, v.trim()])));
     notify('Profile saved.');
   };
 
@@ -61,11 +65,11 @@ function ProfileTab() {
     <form onSubmit={save} noValidate>
       <Section
         title="Profile information"
-        description="Shown in the sidebar, on reports and in alert assignments."
+        description="Your name appears in the sidebar and reports. Your sign-in email is read-only."
         footer={
           <>
-            <button type="button" className="btn-secondary" disabled={!dirty} onClick={() => setForm({ name: user.name, email: user.email, phone: user.phone ?? '', organisation: user.organisation ?? '', bio: user.bio ?? '' })}>Discard</button>
-            <button type="submit" className="btn-primary" disabled={!dirty}>Save profile</button>
+            <button type="button" className="btn-secondary" disabled={!dirty || saving} onClick={() => setForm({ name: user.name, email: user.email, phone: user.phone ?? '', organisation: user.organisation ?? '', bio: user.bio ?? '' })}>Discard</button>
+            <button type="submit" className="btn-primary" disabled={!dirty || saving}>Save profile</button>
           </>
         }
       >
@@ -80,18 +84,18 @@ function ProfileTab() {
           {[
             ['name', 'Full name', 'name'],
             ['email', 'Email address', 'email'],
-            ['phone', 'Phone (for SMS alerts)', 'tel'],
+            ['phone', 'Phone (optional)', 'tel'],
             ['organisation', 'Organisation', 'organization'],
           ].map(([k, label, ac]) => (
             <div key={k}>
               <label htmlFor={`p-${k}`} className="label">{label}</label>
-              <input id={`p-${k}`} className={`input ${errors[k] ? 'input-error' : ''}`} value={form[k]} onChange={set(k)} autoComplete={ac} aria-invalid={Boolean(errors[k])} />
+              <input readOnly={k === "email"} disabled={saving} id={`p-${k}`} className={`input ${errors[k] ? 'input-error' : ''}`} value={form[k]} onChange={set(k)} autoComplete={ac} aria-invalid={Boolean(errors[k])} />
               {errors[k] && <p className="field-error">{errors[k]}</p>}
             </div>
           ))}
           <div className="sm:col-span-2">
             <label htmlFor="p-bio" className="label">Notes about your work</label>
-            <textarea id="p-bio" rows={3} className="input h-auto py-2" value={form.bio} onChange={set('bio')} maxLength={280} placeholder="e.g. Responsible for the Salford water sondes" />
+            <textarea disabled={saving} id="p-bio" rows={3} className="input h-auto py-2" value={form.bio} onChange={set('bio')} maxLength={280} placeholder="e.g. Responsible for the Salford water sondes" />
             <p className="mt-1 text-right text-[11.5px] text-ink-muted">{form.bio.length}/280</p>
           </div>
         </div>
@@ -101,23 +105,14 @@ function ProfileTab() {
 }
 
 function AccountTab() {
-  const { user, updateProfile } = useAuth();
-  const { notify } = useApp();
+  const { user } = useAuth();
   return (
     <div className="space-y-4">
-      <Section title="Role and access" description="Your role decides which management tools you can see. In this prototype you can switch role to preview each user type.">
+      <Section title="Role and access" description="Roles are managed by an authorised operator.">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <p className="label">Current role</p>
-            <Dropdown
-              value={user.role}
-              onChange={(role) => {
-                updateProfile({ role });
-                notify(`Role changed to ${role}.`, 'info');
-              }}
-              options={ROLES.map((r) => ({ value: r, label: r, hint: r.includes('Admin') ? 'Can add, edit and remove stations' : 'Read-only station access' }))}
-              width="w-72"
-            />
+            <p className="text-sm font-semibold text-forest">{user.role}</p>
           </div>
           <div>
             <p className="label">Permissions</p>
@@ -125,7 +120,7 @@ function AccountTab() {
               <li className="flex items-center gap-2"><StatusBadge tone="good">Allowed</StatusBadge> View dashboards and reports</li>
               <li className="flex items-center gap-2"><StatusBadge tone="good">Allowed</StatusBadge> Export data</li>
               <li className="flex items-center gap-2">
-                {/admin/i.test(user.role) ? <StatusBadge tone="good">Allowed</StatusBadge> : <StatusBadge tone="neutral">No access</StatusBadge>} Manage monitoring stations
+                {user.role === 'Environmental Administrator' ? <StatusBadge tone="good">Allowed</StatusBadge> : <StatusBadge tone="neutral">No access</StatusBadge>} Manage monitoring stations
               </li>
             </ul>
           </div>
@@ -144,27 +139,11 @@ function AccountTab() {
 
 function NotificationsTab() {
   const { settings, updateSettings, notify } = useApp();
-  const t = (k) => (v) => updateSettings({ [k]: v });
   return (
     <div className="space-y-4">
-      <Section title="Delivery channels" description="Email and SMS delivery need a backend service. In this prototype the switches only store your preference.">
-        <div className="divide-y divide-line">
-          <Toggle id="n-email" label="Email" description="Alert summaries to your profile email address." checked={settings.notifyEmail} onChange={t('notifyEmail')} />
-          <Toggle id="n-sms" label="SMS" description="Critical alerts only, to the phone number in your profile." checked={settings.notifySms} onChange={t('notifySms')} />
-          <Toggle id="n-push" label="In-app notifications" description="Bell icon and the alerts page. Always available in the demo." checked={settings.notifyPush} onChange={t('notifyPush')} />
-        </div>
-      </Section>
-      <Section title="Alert types">
-        <div className="divide-y divide-line">
-          <Toggle id="n-crit" label="Critical alerts" description="Guideline breaches and stations going offline." checked={settings.notifyCritical} onChange={t('notifyCritical')} />
-          <Toggle id="n-warn" label="Warnings" description="Rising trends, sensor drift and short exceedances." checked={settings.notifyWarning} onChange={t('notifyWarning')} />
-          <Toggle id="n-info" label="Information" description="Calibrations, maintenance completions and weekly summaries." checked={settings.notifyInfo} onChange={t('notifyInfo')} />
-        </div>
-        <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-3">
-          <div>
-            <p className="label">Digest frequency</p>
-            <Segmented value={settings.digest} onChange={t('digest')} options={[{ value: 'off', label: 'Off' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }]} label="Digest frequency" />
-          </div>
+      <Section title="Delivery channels" description="Only simulated in-app alerts are available. Email, SMS and scheduled digests are disabled." />
+      <Section title="Display thresholds" description="These personal settings affect local reports and charts. They do not generate shared alerts.">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="n-aqi" className="label">AQI alert threshold</label>
             <input id="n-aqi" type="number" min={50} max={300} step={10} className="input" value={settings.aqiThreshold} onChange={(e) => updateSettings({ aqiThreshold: Math.min(300, Math.max(50, Number(e.target.value) || 50)) })} />
@@ -182,8 +161,7 @@ function NotificationsTab() {
 }
 
 function DisplayTab() {
-  const { settings, updateSettings, resetDemoData, notify } = useApp();
-  const [confirm, setConfirm] = useState(false);
+  const { settings, updateSettings } = useApp();
   return (
     <div className="space-y-4">
       <Section title="Units and defaults">
@@ -191,7 +169,7 @@ function DisplayTab() {
           <div>
             <p className="label">Temperature unit</p>
             <Segmented value={settings.tempUnit} onChange={(v) => updateSettings({ tempUnit: v })} options={[{ value: 'C', label: 'Celsius (°C)' }, { value: 'F', label: 'Fahrenheit (°F)' }]} label="Temperature unit" />
-            <p className="mt-1.5 text-[12px] text-ink-muted">Applies to every chart, table and export view.</p>
+            <p className="mt-1.5 text-[12px] text-ink-muted">Applies to temperature displays. Downloads keep the original measurement units.</p>
           </div>
           <div>
             <p className="label">Default date range</p>
@@ -203,86 +181,17 @@ function DisplayTab() {
           <Toggle id="d-compact" label="Compact sidebar" description="Show icons only in the navigation on large screens." checked={settings.compactSidebar} onChange={(v) => updateSettings({ compactSidebar: v })} />
         </div>
       </Section>
-      <Section title="Demo data" description="Station edits are stored in this browser. Restore the original 13-station network at any time.">
-        <button type="button" className="btn-secondary" onClick={() => setConfirm(true)}><RotateCcw size={15} /> Restore demo network</button>
-      </Section>
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title="Restore demo network?"
-        message="Added stations will be removed, edited stations reset and all alerts restored to their original read state."
-        confirmLabel="Restore"
-        onConfirm={() => {
-          resetDemoData();
-          notify('Demo network restored.');
-        }}
-      />
     </div>
   );
 }
 
 function SecurityTab() {
-  const { settings, updateSettings, notify } = useApp();
-  const [form, setForm] = useState({ current: '', next: '', confirm: '' });
-  const [errors, setErrors] = useState({});
-  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  const submit = (e) => {
-    e.preventDefault();
-    const errs = {};
-    if (!form.current) errs.current = 'Enter your current password.';
-    if (form.next.length < 8) errs.next = 'Use at least 8 characters.';
-    else if (passwordStrength(form.next) < 2) errs.next = 'Add numbers, symbols or mixed case to strengthen it.';
-    if (form.confirm !== form.next) errs.confirm = 'Passwords do not match.';
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setForm({ current: '', next: '', confirm: '' });
-    notify('Password form validated. No password is stored or changed in this demo.', 'info');
-  };
-
-  const sessions = [
-    { icon: Laptop, name: 'This browser', where: 'Current session', current: true },
-    { icon: Smartphone, name: 'Mobile browser', where: 'Example entry for the interface', current: false },
-  ];
-
+  const { logout } = useAuth();
   return (
-    <div className="space-y-4">
-      <form onSubmit={submit} noValidate>
-        <Section title="Change password" description="Demo form: input is validated in the browser and then discarded." footer={<button type="submit" className="btn-primary">Update password</button>}>
-          <div className="grid max-w-md gap-4">
-            {[
-              ['current', 'Current password', 'current-password'],
-              ['next', 'New password', 'new-password'],
-              ['confirm', 'Confirm new password', 'new-password'],
-            ].map(([k, label, ac]) => (
-              <div key={k}>
-                <label htmlFor={`s-${k}`} className="label">{label}</label>
-                <PasswordInput id={`s-${k}`} value={form[k]} onChange={set(k)} error={errors[k]} autoComplete={ac} />
-                {k === 'next' && <StrengthMeter password={form.next} />}
-                {errors[k] && <p id={`s-${k}-error`} className="field-error">{errors[k]}</p>}
-              </div>
-            ))}
-          </div>
-        </Section>
-      </form>
-      <Section title="Two-factor authentication">
-        <Toggle id="s-2fa" label="Require a verification code at sign-in" description="Would use an authenticator app once a real identity service is connected." checked={settings.twoFactor} onChange={(v) => { updateSettings({ twoFactor: v }); notify(v ? 'Two-factor preference saved.' : 'Two-factor preference turned off.', 'info'); }} />
-      </Section>
-      <Section title="Sessions">
-        <ul className="divide-y divide-line">
-          {sessions.map((s) => (
-            <li key={s.name} className="flex items-center gap-3 py-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sage-light text-forest"><s.icon size={17} /></span>
-              <span className="flex-1">
-                <span className="block text-[13.5px] font-medium">{s.name}</span>
-                <span className="block text-[12px] text-ink-muted">{s.where}</span>
-              </span>
-              {s.current ? <StatusBadge tone="good">Active now</StatusBadge> : <StatusBadge tone="neutral">Example</StatusBadge>}
-            </li>
-          ))}
-        </ul>
-      </Section>
-    </div>
+    <Section title="Account security" description="This session expires after 15 minutes. Reloading clears your local sign-in.">
+      <p className="mb-4 text-sm text-ink-soft">Password changes, email recovery and two-factor authentication are unavailable in this version.</p>
+      <button type="button" className="btn-secondary" onClick={logout}>Sign out on all devices</button>
+    </Section>
   );
 }
 
