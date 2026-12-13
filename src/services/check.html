@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verdance development connection check</title>
+  <style>
+    body { background: #f5f7f5; color: #1d2922; margin: 10vh auto; max-width: 36rem; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+    h1 { line-height: 1.2; color: #174d3a; }
+    button { font: inherit; background: #174d3a; color: white; padding: .65rem 1rem; border: none; border-radius: .5rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <strong>Verdance · Development only</strong>
+    <h1>Database connection check</h1>
+    <p id="result" role="status">Checking the local API…</p>
+    <button type="button">Check again</button>
+    <p>This page tests the connection from Vite through Express to MongoDB. The dashboard still uses the original simulated data.</p>
+  </main>
+  <script type="module">
+    import { getApiStatus } from './api.js';
+    const result = document.querySelector('#result');
+    const button = document.querySelector('button');
+    async function check() {
+      button.disabled = true;
+      result.textContent = 'Checking the local API…';
+      try {
+        const status = await getApiStatus();
+        result.textContent = status === 'ready'
+          ? 'Ready. The API received a successful MongoDB ping.'
+          : 'API reachable. MongoDB is unavailable. Check Atlas access and server configuration.';
+      } catch {
+        result.textContent = 'Could not verify the API. Check the server, port and allowed browser origin.';
+      } finally {
+        button.disabled = false;
+      }
+    }
+    button.addEventListener('click', check);
+    check();
+  </script>
+</body>
+</html>
