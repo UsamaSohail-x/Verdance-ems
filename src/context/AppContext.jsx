@@ -18,8 +18,8 @@ const DEFAULT_SETTINGS = {
 };
 
 export function AppProvider({ children, userId }) {
-  const key = (name) => `verdance.${userId}.${name}`;
-  const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(key('settings'), {}) }));
+  const settingsKey = 'verdance.' + userId + '.settings';
+  const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(settingsKey, {}) }));
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
   const { request, token, expireSession } = useAuth();
   const [records, setStations] = useState(null);
@@ -37,7 +37,7 @@ export function AppProvider({ children, userId }) {
 
   const [toasts, setToasts] = useState([]);
 
-  useEffect(() => save(key('settings'), settings), [settings]);
+  useEffect(() => save(settingsKey, settings), [settingsKey, settings]);
   const notify = useCallback((message, tone = 'good') => {
     const id = Math.random().toString(36).slice(2);
     setToasts((t) => [...t, { id, message, tone }]);

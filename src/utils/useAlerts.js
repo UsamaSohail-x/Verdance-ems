@@ -59,7 +59,8 @@ export function useAlerts(request, userId, notify) {
 
   useEffect(() => {
     void refreshAlerts();
-    return () => { sequence.current++; };
+    // Invalidate any pending request when the provider unmounts.
+    return () => { sequence.current = sequence.current + 1; };
   }, [refreshAlerts]);
 
   const alerts = useMemo(() => rows.map(row => displayAlert(row, Boolean(readIds[row.id]))), [rows, readIds]);

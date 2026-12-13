@@ -19,7 +19,8 @@
     "test:history": "node integration/history.js",
     "test:rules": "node integration/rules.js",
     "test:mongo": "node integration/mongo.js",
-    "check:live": "node scripts/check-live.js"
+    "check:live": "node scripts/check-live.js",
+    "test:integration": "node scripts/run-integration.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -37,6 +38,7 @@
     "@eslint/js": "^9.39.1",
     "eslint": "^9.39.1",
     "globals": "^16.5.0",
+    "mongodb-memory-server-core": "10.4.3",
     "supertest": "^7.1.4"
   }
 }

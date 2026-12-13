@@ -1,0 +1,51 @@
+name: Verdance CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - name: Install locked dependencies
+        run: |
+          npm ci
+          npm --prefix server ci
+      - name: Lint React and Node.js
+        run: |
+          npm run lint
+          npm --prefix server run lint
+      - name: Backend tests
+        run: npm --prefix server test
+      - name: Frontend data and React screens
+        run: |
+          npm run test:data
+          npm run test:ui
+      - name: Authenticated WebSocket tests
+        run: npm run test:socket
+      - name: Integration tests on disposable MongoDB
+        run: npm --prefix server run test:integration
+      - name: Build and check the Vercel output
+        env:
+          VITE_API_URL: https://api.example.invalid/api
+        run: |
+          npm run build
+          npm run check:build

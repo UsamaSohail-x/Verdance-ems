@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, AudioLines, Droplets, Radio, Thermometer, Waves, Wind } from 'lucide-react';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Activity, ArrowRight, AudioLines, Droplets, Thermometer, Waves, Wind } from 'lucide-react';
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import MetricCard from '../components/MetricCard';
 import ChartCard, { AXIS, ChartTooltip, GRID, Legend } from '../components/ChartCard';
 import MapView, { MapLegend } from '../components/MapView';
@@ -15,7 +15,7 @@ import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { comparisonLabel, useNetworkMetric } from '../utils/useMetrics';
 import { autoBucket, buildSeries, rowsFor, lastUpdate, latestReading, rangeLabel, stationsFor } from '../data/environmentalData';
-import { STATUS_META, PARAMETER_GROUPS } from '../data/monitoringStations';
+import { STATUS_META } from '../data/monitoringStations';
 import { AQI_BANDS, aqiBand, humidityBand, noiseBand, tempBand, wqiBand } from '../utils/metrics';
 import { fmtDateTime, fmtNum, timeAgo } from '../utils/format';
 import { useDocumentTitle } from '../utils/hooks';

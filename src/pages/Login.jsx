@@ -31,7 +31,7 @@ export default function Login() {
     setBusy(false);
     if (!res.ok) return setFormError(res.error);
     const destination = location.state?.from;
-    const internal = typeof destination === 'string' && /^\/(?![\/\\])/.test(destination);
+    const internal = typeof destination === 'string' && /^\/(?![/\\])/.test(destination);
     navigate(internal ? destination : '/', { replace: true });
   };
 

@@ -13,7 +13,7 @@ import { NoData } from '../components/Feedback';
 import { useApp } from '../context/AppContext';
 import { autoBucket, buildSeries, lastUpdate, latestReading, rangeLabel, reportingStations, stationsFor, summarize } from '../data/environmentalData';
 import { STATUS_META } from '../data/monitoringStations';
-import { METRICS, WQI_BANDS, phBand, wqiBand } from '../utils/metrics';
+import { METRICS, WQI_BANDS, wqiBand } from '../utils/metrics';
 import { fmtNum, pctChange, timeAgo } from '../utils/format';
 import { useDocumentTitle } from '../utils/hooks';
 import { comparisonLabel } from '../utils/useMetrics';
