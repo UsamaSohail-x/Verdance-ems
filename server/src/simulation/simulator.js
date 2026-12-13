@@ -44,7 +44,9 @@ export function sampleNetwork(stations, now, interval) {
   return { simulated: true, sampledAt, intervalMs: interval, readings, rejected };
 }
 
-export function createSimulator({ loadStations, interval, persist = batch => batch, now = Date.now, warn = console.warn }) {
+export function createSimulator({
+  loadStations, interval, persist = batch => batch, publish = () => {}, now = Date.now, warn = console.warn,
+}) {
   let timer;
   let pending;
   let snapshot = null;
@@ -60,6 +62,13 @@ export function createSimulator({ loadStations, interval, persist = batch => bat
     } catch {
       snapshot = null;
       warn('Simulation unavailable. Retrying on the next interval.');
+    }
+    // Broadcast only after the transaction has completed. Delivery errors
+    // must never roll back a saved sample or start another capture.
+    try {
+      await publish(snapshot);
+    } catch {
+      warn('Live update unavailable. Retrying on the next interval.');
     }
   }
 

@@ -279,7 +279,7 @@ function RecentReadings() {
 export default function Dashboard() {
   useDocumentTitle('Overview');
   const { user } = useAuth();
-  const { stations, alerts, range, temp } = useApp();
+  const { stations, alerts, range, temp, streamStatus } = useApp();
   const [tab, setTab] = useState('air');
   const [selected, setSelected] = useState(null);
   const cmp = comparisonLabel(range);
@@ -323,6 +323,9 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center gap-2 text-[13px] text-ink-muted">
               <Activity size={15} />
+              <span className={streamStatus === 'live' ? 'font-semibold text-forest' : 'text-ink-muted'}>
+                {{ live: 'WebSocket live', connecting: 'Connecting', waiting: 'Waiting for data', reconnecting: 'Reconnecting' }[streamStatus]}
+              </span>
               Server sample {latestTs ? `${fmtDateTime(latestTs) + ':' + String(new Date(latestTs).getSeconds()).padStart(2, '0')} (${timeAgo(latestTs)})` : 'unavailable'}
             </div>
             <DateRangePicker align="left" />

@@ -82,7 +82,7 @@ Keep a redacted record of date, revision, Node version, test totals, build outco
 
 ## Why these files are separate
 
-src/app.js creates the Express application so HTTP tests can run without connecting to Atlas. src/index.js starts the HTTP server and manages database retries and shutdown. src/config.js validates the server settings. src/readiness.js performs the ping. scripts/check-live.js tests local HTTP and the allowed-origin response. The client check verifies actual browser behaviour. The HTTP server can later host Socket.IO without running a second API process.
+src/app.js creates the Express application so HTTP tests can run without connecting to Atlas. src/index.js starts the HTTP server and manages database retries and shutdown. src/config.js validates the server settings. src/readiness.js performs the ping. scripts/check-live.js tests local HTTP and the allowed-origin response. The client check verifies actual browser behaviour. The same HTTP server hosts Socket.IO.
 
 ## Monitoring stations
 
@@ -136,9 +136,9 @@ After database and index setup, one simulator per Node process loads the current
 
 GET /api/readings/latest requires a bearer token. It serves one shared batch with a UTC sampledAt timestamp, simulated flag, intervalMs, rejected count and readings. Each row contains stationId, sensorId, group and numeric values. Input limits are shared with the rule configuration. Captures never overlap. An unavailable or expired batch gives HTTP 503. The simulator skips paused sensors and sites that are offline, under maintenance or not yet installed. A configuration change is reflected on the next capture.
 
-Signed-in clients poll the latest batch, normally every 15 seconds. They match each row to its configured sensor and display the actual sample timestamp. Refresh stations retrieves configuration edits made in another session. The simulator uses the existing seeded formulas with UTC weather and a separate random stream for each sensor. The indices are demonstration values only.
+Signed-in clients receive each committed batch over Socket.IO. They match each row to its configured sensor and display the actual sample timestamp. Refresh stations retrieves configuration edits made in another session. The simulator uses the existing seeded formulas with UTC weather and a separate random stream for each sensor. The indices are demonstration values only.
 
-The latest snapshot is exposed only after the database transaction commits. The API serves this snapshot from memory. WebSockets and automatic rule evaluation remain future work.
+The latest snapshot is exposed only after the database transaction commits. The API serves this snapshot from memory. Automatic evaluation of shared rules remains future work.
 
 ## Stored history
 
@@ -151,3 +151,13 @@ Signed-in users can call GET /api/readings/history with sensorId, metric, from, 
 In Monitoring Locations, select a station. Stored history shows the primary metric of each sensor. Select a one-day period for hourly values or a longer one for daily means. Refresh history requests a new snapshot. The dashboard trends, other historical charts and exports still use browser previews.
 
 Run node --test server/test/history.test.js for focused tests. For the separate integration check, set TEST_MONGO_PORT to a disposable local MongoDB replica set port and run npm.cmd --prefix server run test:history. The script creates and removes its own random test database.
+
+## Live readings
+
+Run npm.cmd ci at the project root and npm.cmd --prefix server ci to install both lockfiles. Start both applications as before. The socket connects to the origin of VITE_API_URL using the default /socket.io/ path. CLIENT_ORIGIN must match the exact browser origin. Use WebSocket upgrades and HTTPS in deployment.
+
+Only WebSocket transport is enabled. The existing in-memory JWT is passed in the Socket.IO authentication payload. The server verifies it against the current account on connection and checks account versions before each batch. Expired sessions disconnect. Logout or an administrator role change blocks subsequent delivery. The client closes the socket on sign-out. No credentials belong in the URL.
+
+On connection, a client receives the latest available committed batch. A successful capture sends readings:batch. A failed capture sends readings:unavailable and the UI clears stale values. After a transport interruption the client reconnects and receives the newest snapshot. It does not replay every missed event. Stored history still uses HTTP. Use one backend process while the simulator and socket connections are local to one process.
+
+Run npm.cmd run test:socket at the project root. To check the UI, sign in with different accounts in two browser sessions and compare the Server sample timestamps and recent readings. Stop the API briefly, restart it and check that both dashboards reconnect within the session lifetime. No page refresh should be needed.

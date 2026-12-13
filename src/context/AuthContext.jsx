@@ -36,17 +36,19 @@ export function AuthProvider({ children }) {
   }
 
   const token = session?.token;
+  const expireSession = useCallback(() => {
+    setSession(current => current?.token === token ? null : current);
+    setNotice('Please sign in again.');
+  }, [token]);
+
   const request = useCallback(async (path, options = {}) => {
     try {
       return await apiRequest(path, { ...options, token });
     } catch (error) {
-      if (error.status === 401) {
-        setSession(current => current?.token === token ? null : current);
-        setNotice('Please sign in again.');
-      }
+      if (error.status === 401) expireSession();
       throw error;
     }
-  }, [token]);
+  }, [token, expireSession]);
 
   async function updateProfile(body) {
     try {
@@ -70,7 +72,7 @@ export function AuthProvider({ children }) {
   }
 
   const value = {
-    user: session?.user ?? null, notice, logout, updateProfile, request,
+    user: session?.user ?? null, notice, logout, updateProfile, request, token, expireSession,
     login: (email, password) => signIn('/auth/login', { email, password }),
     register: ({ name, email, password, organisation }) =>
       signIn('/auth/register', { name, email, password, organisation }),

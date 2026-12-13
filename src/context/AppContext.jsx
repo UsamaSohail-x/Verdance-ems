@@ -20,9 +20,9 @@ export function AppProvider({ children, userId }) {
   const key = (name) => `verdance.${userId}.${name}`;
   const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(key('settings'), {}) }));
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
-  const { request } = useAuth();
+  const { request, token, expireSession } = useAuth();
   const [records, setStations] = useState(null);
-  const { stations, message: readingMessage } = useLatestReadings(records, request);
+  const { stations, message: readingMessage, streamStatus } = useLatestReadings(records, token, expireSession);
   const [stationError, setStationError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -122,6 +122,7 @@ export function AppProvider({ children, userId }) {
       setRange,
       stations,
       readingMessage,
+      streamStatus,
       refreshStations,
       saveStation,
       removeStation,
@@ -136,7 +137,7 @@ export function AppProvider({ children, userId }) {
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, readingMessage, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, readingMessage, streamStatus, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
   );
 
   if (stationError) {

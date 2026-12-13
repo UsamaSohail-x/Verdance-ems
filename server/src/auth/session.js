@@ -21,26 +21,32 @@ export function sessions(users, secret) {
     return { token, expiresAt: jwt.decode(token).exp * 1000, user: publicProfile(user) };
   }
 
-  async function authenticate(req, res, next) {
-    const token = req.get('authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1];
-    const deny = () => res.status(401).json({ error: 'Sign in again to continue.' });
-    if (!token) return deny();
+  async function verify(token) {
+    if (typeof token !== 'string' || !token || token.length > 4096) return null;
     let claims;
     try {
       claims = jwt.verify(token, secret, {
         algorithms: ['HS256'], issuer, audience, maxAge: lifetime,
       });
     } catch {
-      return deny();
+      return null;
     }
-    if (!/^[a-f0-9]{24}$/i.test(claims.sub) || !Number.isInteger(claims.exp)) return deny();
+    if (!/^[a-f0-9]{24}$/i.test(claims.sub) || !Number.isInteger(claims.exp)) return null;
     // Roles and revocation always come from the current server record.
     const user = await users.byId(claims.sub);
-    if (!user || user.authVersion !== claims.version) return deny();
-    req.user = user;
+    if (!user || user.authVersion !== claims.version) return null;
+    const expiresAt = claims.exp * 1000;
+    return expiresAt > Date.now() ? { user, expiresAt } : null;
+  }
+
+  async function authenticate(req, res, next) {
+    const token = req.get('authorization')?.match(/^Bearer ([^ ]+)$/i)?.[1];
+    const session = await verify(token);
+    if (!session) return res.status(401).json({ error: 'Sign in again to continue.' });
+    req.user = session.user;
     next();
   }
-  return { issue, authenticate };
+  return { issue, authenticate, verify };
 }
 
 export function requireRole(...allowed) {

@@ -1,3 +1,4 @@
+import { attachStream } from './stream.js';
 import { prepareReadings, persistBatch } from './readings/store.js';
 import { createSimulator, intervalMs } from './simulation/simulator.js';
 import { mongoRules } from './rules/repository.js';
@@ -26,9 +27,15 @@ try {
 
 mongoose.set('bufferCommands', false);
 let indexesReady = false;
+const auth = {
+  users: mongoUsers,
+  secret: config.secret,
+  available: () => indexesReady && mongoose.connection.readyState === 1,
+};
 const simulator = createSimulator({
   interval: config.interval,
   persist: persistBatch,
+  publish: batch => stream.publish(batch),
   loadStations: async () => (await mongoStations.list()).map(presentStation),
 });
 const app = createApp({
@@ -36,15 +43,12 @@ const app = createApp({
   stations: mongoStations,
   sensors: mongoSensors,
   rules: mongoRules,
-  auth: {
-    users: mongoUsers,
-    secret: config.secret,
-    available: () => indexesReady && mongoose.connection.readyState === 1,
-  },
+  auth,
   clientOrigin: config.clientOrigin,
   databaseReady: () => indexesReady && checkDatabase(mongoose.connection),
 });
 const server = createServer(app);
+const stream = attachStream(server, { auth, clientOrigin: config.clientOrigin, simulator });
 let stopping = false;
 let retryTimer;
 
@@ -94,9 +98,9 @@ async function shutdown() {
   clearTimeout(retryTimer);
   const deadline = setTimeout(() => process.exit(1), 12000);
   deadline.unref();
-  if (server.listening) await new Promise(resolve => server.close(resolve));
   try {
     await simulator.stop();
+    await stream.close();
     await mongoose.disconnect();
   } catch {
     console.error('Database shutdown failed.');

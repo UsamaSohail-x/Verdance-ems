@@ -1,5 +1,7 @@
 const apiBase = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
 
+export const apiOrigin = new URL(apiBase, window.location.href).origin;
+
 export async function getApiStatus() {
   const response = await fetch(apiBase + '/ready', {
     signal: AbortSignal.timeout(6000),

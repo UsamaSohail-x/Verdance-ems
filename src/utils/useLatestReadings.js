@@ -1,33 +1,34 @@
 import { useEffect, useMemo, useState } from 'react';
 import { attachReadings } from './attachReadings';
+import { apiOrigin } from '../services/api';
+import { connectReadings } from '../services/readingStream';
 
-export function useLatestReadings(records, request) {
+const messages = {
+  connecting: 'Connecting to the simulated reading stream…',
+  reconnecting: 'WebSocket disconnected. Reconnecting automatically…',
+  waiting: 'WebSocket connected. Waiting for a stored sample…',
+};
+
+export function useLatestReadings(records, token, expireSession) {
   const [batch, setBatch] = useState(null);
-  const [message, setMessage] = useState('Loading simulated server readings…');
+  const [streamStatus, setStreamStatus] = useState('connecting');
+
   useEffect(() => {
-    let active = true;
-    let timer;
-    async function poll() {
-      let delay = 5000;
-      try {
-        const next = await request('/readings/latest');
-        if (!active) return;
-        if (!next?.simulated || !Array.isArray(next.readings) || !Number.isFinite(Date.parse(next.sampledAt))) {
-          throw new Error('Invalid sample.');
-        }
-        setBatch(current => current?.sampledAt === next.sampledAt ? current : next);
-        setMessage(next.rejected ? 'Some simulated readings failed validation.' : '');
-        delay = Math.max(5000, Math.min(30000, next.intervalMs / 2));
-      } catch {
-        if (!active) return;
+    if (!token) return;
+    return connectReadings(apiOrigin, token, {
+      onStatus(status) {
         setBatch(null);
-        setMessage('Server readings unavailable. Retrying automatically…');
-      }
-      timer = setTimeout(poll, delay);
-    }
-    void poll();
-    return () => { active = false; clearTimeout(timer); };
-  }, [request]);
+        setStreamStatus(status);
+      },
+      onBatch(next) {
+        setBatch(next);
+        setStreamStatus('live');
+      },
+      onExpired: expireSession,
+    });
+  }, [token, expireSession]);
+
   const stations = useMemo(() => attachReadings(records, batch), [records, batch]);
-  return { stations, message };
+  const message = messages[streamStatus] || (batch?.rejected ? 'Some simulated readings failed validation.' : '');
+  return { stations, message, streamStatus };
 }

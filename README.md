@@ -2,7 +2,7 @@
 
 A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a shared network seeded with 13 simulated Greater Manchester stations.
 
-All readings are simulated. Node.js generates the latest values every 30 seconds by default. Each signed-in browser retrieves the shared snapshot over HTTP. Open Monitoring Locations and select a station to see stored history. Other historical charts, range summaries and exports still use the preview generator in `src/data/environmentalData.js`.
+All readings are simulated. Node.js generates the latest values every 30 seconds by default. Socket.IO sends each committed sample to signed-in browsers using WebSocket transport. The dashboard shows WebSocket live when a sample arrives. Run `npm.cmd run test:socket` from the root after installing both sets of dependencies. Open Monitoring Locations and select a station to see stored history. Other historical charts, range summaries and exports still use the preview generator in `src/data/environmentalData.js`.
 
 ## Features
 
