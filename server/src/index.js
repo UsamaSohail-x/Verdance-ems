@@ -1,8 +1,9 @@
+import { createSimulator, intervalMs } from './simulation/simulator.js';
 import { mongoRules } from './rules/repository.js';
 import { AlertRule } from './rules/model.js';
 import { mongoSensors } from './sensors/repository.js';
 import { Sensor } from './sensors/model.js';
-import { mongoStations, Station } from './stations/model.js';
+import { mongoStations, Station, presentStation } from './stations/model.js';
 import { mongoUsers, User } from './auth/users.js';
 import { readJwtSecret } from './auth/session.js';
 import { createServer } from 'node:http';
@@ -16,7 +17,7 @@ import { checkDatabase } from './readiness.js';
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)), quiet: true });
 let config;
 try {
-  config = { ...readConfig(process.env), secret: readJwtSecret(process.env) };
+  config = { ...readConfig(process.env), secret: readJwtSecret(process.env), interval: intervalMs(process.env) };
 } catch (error) {
   console.error(error.message);
   process.exit(1);
@@ -24,7 +25,12 @@ try {
 
 mongoose.set('bufferCommands', false);
 let indexesReady = false;
+const simulator = createSimulator({
+  interval: config.interval,
+  loadStations: async () => (await mongoStations.list()).map(presentStation),
+});
 const app = createApp({
+  simulator,
   stations: mongoStations,
   sensors: mongoSensors,
   rules: mongoRules,
@@ -61,7 +67,10 @@ async function connect() {
       console.error('Legacy stations detected. Stop the API, run npm run migrate:sensors in server, then restart.');
       return;
     }
+    if (stopping) return;
     indexesReady = true;
+    simulator.start();
+    console.log('Simulation interval (seconds):', config.interval / 1000);
     console.log('Account service ready. Station, sensor and rule APIs ready.');
   } catch {
     if (stopping) return;
@@ -84,6 +93,7 @@ async function shutdown() {
   deadline.unref();
   if (server.listening) await new Promise(resolve => server.close(resolve));
   try {
+    await simulator.stop();
     await mongoose.disconnect();
   } catch {
     console.error('Database shutdown failed.');

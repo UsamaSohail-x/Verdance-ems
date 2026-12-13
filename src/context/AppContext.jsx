@@ -1,3 +1,4 @@
+import { useLatestReadings } from '../utils/useLatestReadings';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { ErrorState, PageSkeleton } from '../components/Feedback';
@@ -20,7 +21,8 @@ export function AppProvider({ children, userId }) {
   const [settings, setSettings] = useState(() => ({ ...DEFAULT_SETTINGS, ...load(key('settings'), {}) }));
   const [range, setRange] = useState(() => ({ preset: settings.defaultRange || '7d' }));
   const { request } = useAuth();
-  const [stations, setStations] = useState(null);
+  const [records, setStations] = useState(null);
+  const { stations, message: readingMessage } = useLatestReadings(records, request);
   const [stationError, setStationError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -119,6 +121,7 @@ export function AppProvider({ children, userId }) {
       range,
       setRange,
       stations,
+      readingMessage,
       refreshStations,
       saveStation,
       removeStation,
@@ -133,7 +136,7 @@ export function AppProvider({ children, userId }) {
       dismissToast,
       temp,
     }),
-    [settings, updateSettings, range, stations, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
+    [settings, updateSettings, range, stations, readingMessage, refreshStations, saveStation, removeStation, changeSensor, alerts, unreadCount, setAlertRead, markAllRead, dismissAlert, toasts, notify, dismissToast, temp],
   );
 
   if (stationError) {

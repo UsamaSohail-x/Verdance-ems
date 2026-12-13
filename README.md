@@ -2,7 +2,7 @@
 
 A React and Express university project for monitoring air quality, water quality, temperature and humidity, and noise across a shared network seeded with 13 simulated Greater Manchester stations.
 
-All readings are simulated. A seeded generator in `src/data/environmentalData.js` produces them in the browser, so values are stable between reloads but are not measurements from real sensors. The interface labels this on every page.
+All readings are simulated. Node.js generates the latest values every 30 seconds by default. Each signed-in browser retrieves the shared snapshot over HTTP. Historical charts, range summaries and exports still use the preview generator in `src/data/environmentalData.js`.
 
 ## Features
 
@@ -73,7 +73,7 @@ src/
 
 ## Limitations
 
-- The backend manages accounts, shared stations and simulated sensors. For a new verdance_dev database run `npm.cmd --prefix server run seed:stations`. For an existing Step 19 database stop the old API and run `npm.cmd --prefix server run migrate:sensors` before starting the new API. See server/README.md for migration details. Browser-only station edits are not imported. Readings, alert read flags and display preferences remain local.
+- The backend manages accounts, shared stations and simulated sensors. For a new verdance_dev database run `npm.cmd --prefix server run seed:stations`. For an existing Step 19 database stop the old API and run `npm.cmd --prefix server run migrate:sensors` before starting the new API. See server/README.md for migration details. Browser-only station edits are not imported. Historical previews, alert read flags and display preferences remain local.
 - Password recovery, password changes, two-factor authentication and message delivery are disabled.
 - Station names refer to real places, but no monitoring hardware is installed there.
 

@@ -270,7 +270,7 @@ function RecentReadings() {
     { key: 'updated', label: 'Updated', align: 'right', sortValue: (s) => s.updated, render: (s) => (s.updated ? timeAgo(s.updated) : 'Never') },
   ];
   return (
-    <ChartCard title="Recent environmental readings" subtitle="Latest value per station. A dash means the station does not measure that parameter or has no recent data." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
+    <ChartCard title="Recent environmental readings" subtitle="Simulated server readings. A dash indicates no current sample. Historical charts use browser previews." className="lg:col-span-2" bodyClassName="!px-0 !pb-0">
       <DataTable columns={columns} rows={rows} initialSort={{ key: 'updated', dir: 'desc' }} pageSize={7} caption="Latest reading at each monitoring station" />
     </ChartCard>
   );
@@ -323,7 +323,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center gap-2 text-[13px] text-ink-muted">
               <Activity size={15} />
-              Last sample {latestTs ? `${fmtDateTime(latestTs)} (${timeAgo(latestTs)})` : 'unavailable'}
+              Server sample {latestTs ? `${fmtDateTime(latestTs) + ':' + String(new Date(latestTs).getSeconds()).padStart(2, '0')} (${timeAgo(latestTs)})` : 'unavailable'}
             </div>
             <DateRangePicker align="left" />
           </div>

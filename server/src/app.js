@@ -1,3 +1,4 @@
+import { readingRouter } from './simulation/routes.js';
 import { ruleRouter } from './rules/routes.js';
 import { RuleDependencyError } from './rules/model.js';
 import { sensorRouter } from './sensors/routes.js';
@@ -7,7 +8,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady, auth, stations, sensors, rules }) {
+export function createApp({ clientOrigin, databaseReady, auth, stations, sensors, rules, simulator }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -41,6 +42,7 @@ export function createApp({ clientOrigin, databaseReady, auth, stations, sensors
       }
       next();
     }, authRouter(auth));
+    if (simulator) app.use('/api/readings', readingRouter(auth, simulator));
     if (rules) app.use('/api/alert-rules', ruleRouter(auth, rules));
     if (sensors) app.use('/api/sensors', sensorRouter(auth, sensors));
     if (stations) app.use('/api/stations', stationRouter(auth, stations));

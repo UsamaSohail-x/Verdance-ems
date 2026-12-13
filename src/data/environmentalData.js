@@ -10,7 +10,7 @@ import { TODAY, addDays, isoDate, fmtDay, fmtTime, startOfDay } from '../utils/f
 import { computeAqi } from '../utils/metrics';
 
 export const HISTORY_DAYS = 400;
-export const DATA_NOTICE = 'Simulated demonstration data. Not live sensor measurements.';
+export const DATA_NOTICE = 'Simulated data. Latest values come from the server. Historical charts and reports use browser previews.';
 
 const TAU = Math.PI * 2;
 
@@ -187,19 +187,11 @@ export function hourlySeries(st) {
 }
 
 export function latestReading(st) {
-  const rows = hourlySeries(st);
-  for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].missing) return rows[i];
-  const days = dailySeries(st);
-  for (let i = days.length - 1; i >= 0; i--) if (!days[i].missing) return { ...days[i], ts: days[i].ts + 43200000 };
-  return null;
+  return st.latest ?? null;
 }
 
 export function lastUpdate(st) {
-  const r = latestReading(st);
-  if (!r) return null;
-  // Stagger update times a little so the list does not show identical stamps.
-  const offset = (seeded(`upd-${st.id}`)() * 14) | 0;
-  return st.status === 'offline' ? r.ts : Math.min(Date.now(), r.ts + offset * 60000);
+  return st.latest?.ts ?? null;
 }
 
 // ---------- Date ranges ----------
@@ -311,5 +303,5 @@ export function stationsFor(stationList, group) {
 }
 
 export function reportingStations(stationList) {
-  return stationList.filter((s) => s.status !== 'offline');
+  return stationList.filter((s) => s.status === 'active' && s.latest);
 }

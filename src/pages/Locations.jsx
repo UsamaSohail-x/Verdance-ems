@@ -81,7 +81,7 @@ function StationDetail({ station, onClose, onEdit, onDelete, onStatus, canManage
         <StationSensors key={station.id} station={station} canManage={canManage} />
 
         <p className="mb-2 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">
-          Latest readings {station.status === 'offline' && r ? `(last known, ${timeAgo(r.ts)})` : ''}
+          Latest server readings · simulated
         </p>
         {readingKeys.length ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -99,12 +99,12 @@ function StationDetail({ station, onClose, onEdit, onDelete, onStatus, canManage
             })}
           </div>
         ) : (
-          <p className="text-[13px] text-ink-muted">No readings have been received from this station.</p>
+          <p className="text-[13px] text-ink-muted">No current server sample for this station.</p>
         )}
 
         {metric && (
           <>
-            <p className="mb-1 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">{METRICS[metric].long}, last 14 days</p>
+            <p className="mb-1 mt-5 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">{METRICS[metric].long}, last 14 days (preview)</p>
             <div className="h-24">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={history} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>

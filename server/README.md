@@ -1,6 +1,6 @@
 # Verdance API
 
-The API manages registration, login, profile changes, revocation and shared monitoring stations and sensors. Readings still use the browser simulator. Use fictitious accounts and separate test passwords. Keep the original .env private.
+The API manages registration, login, profile changes, revocation and shared monitoring stations and sensors. Node.js simulates current readings. Use fictitious accounts and separate test passwords. Keep the original .env private.
 
 ## Local setup
 
@@ -118,7 +118,7 @@ A simulated sensor covers one category, such as temperature and humidity. Its Mo
 
 Sensor types are air, water, climate and noise. A paused sensor retains its type at that station. Creating a duplicate returns 409. Changes to the station or category of an existing sensor are rejected. A transaction protects station creation and removal and prevents concurrent sensor additions leaving orphans. Use Atlas or a replica set for these operations.
 
-In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. Measurements still come from the browser. Pausing a group currently hides its generated series. Historical storage and real-time broadcasts remain future work.
+In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. The server samples enabled sensors at active stations. Pausing a group currently hides its generated series. Historical storage and real-time broadcasts remain future work.
 
 ## Shared alert rules
 
@@ -129,3 +129,13 @@ GET /api/alert-rules returns rules and the supported metrics and input ranges pe
 MongoDB stores alertrules with the authenticated creator ID. A unique index prevents duplicate conditions for one sensor even when severity differs. A paused rule still references its sensor. Deleting a linked sensor or station returns 409 until the rule is removed. This preserves shared configuration during station maintenance.
 
 Run the focused tests with node --test server/test/rules.test.js. For the separate integration test, set TEST_MONGO_PORT to a disposable local MongoDB replica set port and run npm.cmd --prefix server run test:rules. The test uses a randomly named temporary database. No development credentials are needed.
+
+## Current simulated readings
+
+After database and index setup, one simulator per Node process loads the current station and sensor configuration from MongoDB. It samples immediately and every 30 seconds by default. Optionally set SIMULATION_INTERVAL_SECONDS to an integer from 10 to 3600 in the private server configuration and restart. Run a single API instance for this development stage.
+
+GET /api/readings/latest requires a bearer token. It serves one shared batch with a UTC sampledAt timestamp, simulated flag, intervalMs, rejected count and readings. Each row contains stationId, sensorId, group and numeric values. Input limits are shared with the rule configuration. Captures never overlap. An unavailable or expired batch gives HTTP 503. The simulator skips paused sensors and sites that are offline, under maintenance or not yet installed. A configuration change is reflected on the next capture.
+
+Signed-in clients poll the latest batch, normally every 15 seconds. They match each row to its configured sensor and display the actual sample timestamp. Refresh stations retrieves configuration edits made in another session. The simulator uses the existing seeded formulas with UTC weather and a separate random stream for each sensor. The indices are demonstration values only.
+
+Only the latest batch is held in process memory. History, chart ranges and reports still use the browser preview. Persistent readings, WebSockets and automatic alert evaluation are separate stages.
