@@ -96,7 +96,7 @@ All routes require a current bearer token. Any signed-in user can read the netwo
 | GET /api/stations/:id | One station |
 | POST /api/stations | Create with id, name, area, setting, lat, lng, groups and status |
 | PATCH /api/stations/:id | Change one or more editable fields, keeping the code fixed and editing sensors separately |
-| DELETE /api/stations/:id | Remove the station and its sensors together |
+| DELETE /api/stations/:id | Remove the station and its sensors unless a rule depends on them |
 
 Use Refresh stations in Monitoring Locations to retrieve another session's changes. An administrator editing an older copy can overwrite changes to the same fields. Resolve this by refreshing before editing. The API rejects unknown properties, duplicate groups, out-of-range coordinates and invalid station codes. Duplicate codes return 409.
 
@@ -118,4 +118,14 @@ A simulated sensor covers one category, such as temperature and humidity. Its Mo
 
 Sensor types are air, water, climate and noise. A paused sensor retains its type at that station. Creating a duplicate returns 409. Changes to the station or category of an existing sensor are rejected. A transaction protects station creation and removal and prevents concurrent sensor additions leaving orphans. Use Atlas or a replica set for these operations.
 
-In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. Measurements still come from the browser. Pausing a group currently hides its generated series. Historical storage, alert rules and real-time broadcasts remain future work.
+In Monitoring Locations, select a station and choose Manage sensors or View sensors. Refresh stations retrieves changes from another session. Measurements still come from the browser. Pausing a group currently hides its generated series. Historical storage and real-time broadcasts remain future work.
+
+## Shared alert rules
+
+Open Settings > Notifications. Signed-in users can read the shared rules and administrators can add, edit, pause, resume or remove them. Existing display thresholds are personal. Shared thresholds are simulation settings only. The current sample alert feed is independent of the rules.
+
+GET /api/alert-rules returns rules and the supported metrics and input ranges per sensor category. GET /api/alert-rules/:id retrieves a rule. POST accepts sensorId, metric, operator (gt or lt), threshold, severity (info, warning or critical) and enabled. PATCH by ID can change the comparison, threshold, severity or enabled state. DELETE by ID removes the rule.
+
+MongoDB stores alertrules with the authenticated creator ID. A unique index prevents duplicate conditions for one sensor even when severity differs. A paused rule still references its sensor. Deleting a linked sensor or station returns 409 until the rule is removed. This preserves shared configuration during station maintenance.
+
+Run the focused tests with node --test server/test/rules.test.js. For the separate integration test, set TEST_MONGO_PORT to a disposable local MongoDB replica set port and run npm.cmd --prefix server run test:rules. The test uses a randomly named temporary database. No development credentials are needed.

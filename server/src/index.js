@@ -1,3 +1,5 @@
+import { mongoRules } from './rules/repository.js';
+import { AlertRule } from './rules/model.js';
 import { mongoSensors } from './sensors/repository.js';
 import { Sensor } from './sensors/model.js';
 import { mongoStations, Station } from './stations/model.js';
@@ -25,6 +27,7 @@ let indexesReady = false;
 const app = createApp({
   stations: mongoStations,
   sensors: mongoSensors,
+  rules: mongoRules,
   auth: {
     users: mongoUsers,
     secret: config.secret,
@@ -53,12 +56,13 @@ async function connect() {
     // Do not accept registrations before MongoDB enforces unique emails.
     await User.createIndexes();
     await Sensor.createIndexes();
+    await AlertRule.createIndexes();
     if (await Station.exists({ groups: { $exists: true } })) {
       console.error('Legacy stations detected. Stop the API, run npm run migrate:sensors in server, then restart.');
       return;
     }
     indexesReady = true;
-    console.log('Account service ready. Station and sensor APIs ready.');
+    console.log('Account service ready. Station, sensor and rule APIs ready.');
   } catch {
     if (stopping) return;
     console.error('Connection or index setup failed. Check credentials, Atlas network access and DNS. Retrying in 15s.');

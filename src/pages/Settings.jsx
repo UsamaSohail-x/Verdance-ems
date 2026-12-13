@@ -1,3 +1,4 @@
+import AlertRules from '../components/AlertRules';
 import { useState } from 'react';
 import { NavLink, useParams } from 'react-router-dom';
 import { Bell, Monitor, Shield, UserRound, Building2 } from 'lucide-react';
@@ -141,11 +142,14 @@ function NotificationsTab() {
   const { settings, updateSettings, notify } = useApp();
   return (
     <div className="space-y-4">
+      <Section title="Shared alert rules" description="Demonstration thresholds only. Rules are saved in MongoDB. Automatic alert generation is not connected yet.">
+        <AlertRules />
+      </Section>
       <Section title="Delivery channels" description="Only simulated in-app alerts are available. Email, SMS and scheduled digests are disabled." />
       <Section title="Display thresholds" description="These personal settings affect local reports and charts. They do not generate shared alerts.">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="n-aqi" className="label">AQI alert threshold</label>
+            <label htmlFor="n-aqi" className="label">AQI display threshold</label>
             <input id="n-aqi" type="number" min={50} max={300} step={10} className="input" value={settings.aqiThreshold} onChange={(e) => updateSettings({ aqiThreshold: Math.min(300, Math.max(50, Number(e.target.value) || 50)) })} />
           </div>
           <div>

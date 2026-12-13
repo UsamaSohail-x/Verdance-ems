@@ -1,3 +1,4 @@
+import { checkRuleDependencies } from '../rules/model.js';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 
@@ -86,7 +87,11 @@ export const mongoStations = {
   },
   remove: id => mongoose.connection.transaction(async session => {
     const station = await Station.findByIdAndDelete(id, { session }).lean();
-    if (station) await Sensor.deleteMany({ stationId: id }, { session });
+    if (station) {
+      const ids = await Sensor.distinct('_id', { stationId: id }).session(session);
+      await checkRuleDependencies(ids, session);
+      await Sensor.deleteMany({ stationId: id }, { session });
+    }
     return station;
   }),
 };

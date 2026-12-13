@@ -1,3 +1,4 @@
+import { checkRuleDependencies } from '../rules/model.js';
 import mongoose from 'mongoose';
 import { Station } from '../stations/model.js';
 import { Sensor } from './model.js';
@@ -14,5 +15,8 @@ export const mongoSensors = {
   }),
   update: (id, fields) => Sensor.findByIdAndUpdate(id, { $set: fields },
     { returnDocument: 'after', runValidators: true }).lean(),
-  remove: id => Sensor.findByIdAndDelete(id).lean(),
+  remove: id => mongoose.connection.transaction(async session => {
+    await checkRuleDependencies([id], session);
+    return Sensor.findByIdAndDelete(id, { session }).lean();
+  }),
 };

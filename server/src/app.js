@@ -1,3 +1,5 @@
+import { ruleRouter } from './rules/routes.js';
+import { RuleDependencyError } from './rules/model.js';
 import { sensorRouter } from './sensors/routes.js';
 import { stationRouter } from './stations/routes.js';
 import { authRouter } from './auth/routes.js';
@@ -5,7 +7,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 
-export function createApp({ clientOrigin, databaseReady, auth, stations, sensors }) {
+export function createApp({ clientOrigin, databaseReady, auth, stations, sensors, rules }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -39,12 +41,14 @@ export function createApp({ clientOrigin, databaseReady, auth, stations, sensors
       }
       next();
     }, authRouter(auth));
+    if (rules) app.use('/api/alert-rules', ruleRouter(auth, rules));
     if (sensors) app.use('/api/sensors', sensorRouter(auth, sensors));
     if (stations) app.use('/api/stations', stationRouter(auth, stations));
   }
 
   app.use((_req, res) => res.status(404).json({ error: 'Route not found' }));
   app.use((error, _req, res, _next) => {
+    if (error instanceof RuleDependencyError) return res.status(409).json({ error: error.message });
     if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
     if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Body too large' });
     res.status(500).json({ error: 'Internal server error' });
