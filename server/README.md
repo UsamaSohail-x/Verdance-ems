@@ -41,6 +41,17 @@ The server uses a unique normalised email, bcrypt cost 12 and a 15-minute signed
 
 Rate limiting is per IP, in memory, shared between login and registration. It allows 15 failed requests in 15 minutes. Reassess trusted proxy configuration, common networks, distributed limiting and production HTTPS before deployment. Tokens in memory still require protection against injected scripts. Limit database scope to the development database. The server needs permission to create the users collection and unique email index.
 
+## Local administrator provisioning
+
+Only the development database operator should run this command. There is no role management route or registration option. Register a separate test account that you control and keep another Public Viewer for permission tests. Email addresses are not verified, so do not grant access on the strength of a claimed email alone.
+
+1. Sign out of the test account. Open the development cluster in Compass. In verdance_dev, open users and locate the exact account you created. Copy only the 24 hexadecimal digits inside its _id. Keep this information private.
+2. From the repository root run `npm.cmd --prefix server run admin -- grant`. Use the application's test email and matching _id, never the Atlas credentials. Confirm the role change by typing GRANT or press Enter to cancel.
+3. Sign in again. Check Settings > Account. The new role should be Environmental Administrator. The operator script invalidates existing tokens. Previously open pages may show stale information until the next protected request.
+4. To remove that access use `npm.cmd --prefix server run admin -- revoke` with the same account details and type REVOKE. Sign in again to verify Public Viewer.
+
+The command targets only the existing viewer or administrator on verdance_dev outside production. It never creates accounts. Keep server/.env private and restrict access to the development machine. The server enforces the admin-only account count endpoint. Station changes are still browser-local at this stage.
+
 ## Checks
 
 From the project root run each command separately. Stop at the first failure.
