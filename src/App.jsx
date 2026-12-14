@@ -3,7 +3,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import { useAuth } from './context/AuthContext';
-import { PageSkeleton } from './components/Feedback';
+import { ErrorState, PageSkeleton } from './components/Feedback';
+import { apiOrigin } from './services/api';
 import ErrorBoundary from './components/ErrorBoundary';
 
 const Login = lazy(() => import('./pages/Login'));
@@ -34,6 +35,10 @@ function GuestOnly({ children }) {
 }
 
 export default function App() {
+  if (!apiOrigin) {
+    return <ErrorState title="Verdance API configuration required"
+      description="Set VITE_API_URL to the HTTPS API address ending in /api and rebuild the frontend." />;
+  }
   return (
     <ErrorBoundary>
       <Suspense fallback={<PageSkeleton full />}>

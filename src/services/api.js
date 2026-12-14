@@ -1,8 +1,26 @@
-const apiBase = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:5000/api').replace(/\/$/, '');
+const isLoopback = host => host === 'localhost' || host.endsWith('.localhost')
+  || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host);
 
-export const apiOrigin = new URL(apiBase, window.location.href).origin;
+export function resolveApiBase(setting, pageHost) {
+  const localPage = isLoopback(pageHost);
+  const value = setting?.trim() || (localPage ? 'http://127.0.0.1:5000/api' : '');
+  try {
+    const url = new URL(value);
+    const localApi = isLoopback(url.hostname.replace(/\.$/, ''));
+    if (localApi && !localPage) return null;
+    if (url.protocol !== 'https:' && !(localApi && url.protocol === 'http:')) return null;
+    if (url.username || url.password || url.search || url.hash || !/^\/api\/?$/.test(url.pathname)) return null;
+    return url.origin + '/api';
+  } catch {
+    return null;
+  }
+}
+
+const apiBase = resolveApiBase(import.meta.env.VITE_API_URL, window.location.hostname);
+export const apiOrigin = apiBase ? new URL(apiBase).origin : null;
 
 export async function getApiStatus() {
+  if (!apiBase) throw new Error('Check the VITE_API_URL setting.');
   const response = await fetch(apiBase + '/ready', {
     signal: AbortSignal.timeout(6000),
     cache: 'no-store',
@@ -15,6 +33,7 @@ export async function getApiStatus() {
 }
 
 export async function apiRequest(path, { method = 'GET', body, token } = {}) {
+  if (!apiBase) throw new Error('Check the VITE_API_URL setting.');
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;

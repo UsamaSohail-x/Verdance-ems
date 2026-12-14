@@ -69,7 +69,7 @@ The server uses a unique normalised email, bcrypt cost 12 and a 15-minute signed
 | POST /api/auth/logout | 204 and all previous sessions revoked |
 | GET /api/admin/account-count | Administrators only, returns count, viewer receives 403 |
 
-Rate limiting is per IP, in memory, shared between login and registration. It allows 15 failed requests in 15 minutes. Reassess trusted proxy configuration, common networks, distributed limiting and production HTTPS before deployment. Tokens in memory still require protection against injected scripts. Limit database scope to the development database. The server needs permission to create the users collection and unique email index.
+Each server process keeps two separate per-IP limits in memory. In 15 minutes, registration allows 15 attempts including successes, while login allows 15 failures. Each further attempt on that route receives HTTP 429 until the window resets. A restart clears these counters. Reassess trusted proxy configuration, common networks, distributed limiting and production HTTPS before deployment. Tokens in memory still require protection against injected scripts. Limit database scope to the development database. The server needs permission to create the users collection and unique email index.
 
 ## Local administrator provisioning
 

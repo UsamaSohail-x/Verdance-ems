@@ -4,21 +4,36 @@ import { AlertTriangle, X } from 'lucide-react';
 
 export default function Modal({ open, onClose, title, description, children, footer, size = 'md' }) {
   const panel = useRef(null);
+  const close = useRef(onClose);
+  useEffect(() => { close.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!open) return undefined;
     const prev = document.activeElement;
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const overflow = document.body.style.overflow;
+    const controls = () => [...panel.current.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled, [type="hidden"]') && !el.closest('[hidden]'));
+    const onKey = (e) => {
+      if (e.key === 'Escape') close.current();
+      if (e.key !== 'Tab') return;
+      const items = controls();
+      const first = items[0];
+      const last = items.at(-1);
+      if (!items.includes(document.activeElement) || document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first)?.focus();
+      }
+    };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
-    const first = panel.current?.querySelector('input, select, textarea, button:not([data-close])');
-    first?.focus();
+    const items = controls();
+    (items.find(item => !item.hasAttribute('data-close')) || items[0])?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      document.body.style.overflow = overflow;
       prev?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
   const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl' };

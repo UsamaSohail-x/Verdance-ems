@@ -45,23 +45,25 @@ function markerIcon(st, selected) {
   });
 }
 
-function FitBounds({ points, focus }) {
+export function FitBounds({ points, focus }) {
   const map = useMap();
+  // New readings replace station objects. Move the map only when the target changes.
+  const target = focus ? JSON.stringify([focus.lat, focus.lng]) : null;
+  const bounds = focus ? null : JSON.stringify(points.map(p => [p.lat, p.lng]).sort());
   useEffect(() => {
-    if (focus) {
-      map.flyTo([focus.lat, focus.lng], Math.max(map.getZoom(), 13), { duration: 0.6 });
+    if (target) {
+      map.flyTo(JSON.parse(target), Math.max(map.getZoom(), 13), { duration: 0.6 });
       return;
     }
-    if (!points.length) return;
-    map.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lng])), { padding: [28, 28], maxZoom: 13 });
-  }, [map, points, focus]);
+    const positions = JSON.parse(bounds);
+    if (positions.length) map.fitBounds(L.latLngBounds(positions), { padding: [28, 28], maxZoom: 13 });
+  }, [map, bounds, target, focus?.id]);
   return null;
 }
 
 export default function MapView({ stations: list, selectedId, onSelect, height = 360, className = '' }) {
   const { temp } = useApp();
   const focus = useMemo(() => list.find((s) => s.id === selectedId), [list, selectedId]);
-  const points = useMemo(() => list.map((s) => ({ lat: s.lat, lng: s.lng })), [list]);
 
   return (
     <div className={`relative overflow-hidden rounded-lg border border-line ${className}`} style={{ height }}>
@@ -71,7 +73,7 @@ export default function MapView({ stations: list, selectedId, onSelect, height =
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           maxZoom={19}
         />
-        <FitBounds points={points} focus={focus} />
+        <FitBounds points={list} focus={focus} />
         {list.map((st) => {
           const r = latestReading(st);
           const cond = stationCondition(st);

@@ -59,6 +59,16 @@ test('registration hashes the password, normalises email and starts with viewer 
   assert.doesNotMatch(JSON.stringify(body), /passwordHash|authVersion|passphrase/);
 });
 
+test('successful registrations count towards a separate limit from login', async () => {
+  const { register, login, rows } = fixture();
+  for (let i = 0; i < 15; i++) {
+    await register({ ...account, email: 'user' + i + '@example.test' }).expect(201);
+  }
+  await register({ ...account, email: 'extra@example.test' }).expect(429);
+  assert.equal(rows.size, 15);
+  await login({ email: 'user0@example.test', password: account.password }).expect(200);
+});
+
 test('duplicate email in different case returns conflict', async () => {
   const { register } = fixture();
   await register().expect(201);

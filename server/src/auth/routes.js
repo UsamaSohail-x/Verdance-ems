@@ -34,13 +34,20 @@ export function authRouter({ users, secret, cost = 12 }) {
   const router = Router();
   const { issue, authenticate } = sessions(users, secret);
   const fallbackHash = bcrypt.hash(randomBytes(32).toString('hex'), cost);
-  const limit = rateLimit({
+  const limits = {
     windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-7',
-    legacyHeaders: false, skipSuccessfulRequests: true,
+    legacyHeaders: false,
+  };
+  const registrationLimit = rateLimit({
+    ...limits,
+    message: { error: 'Too many registration attempts. Try again in 15 minutes.' },
+  });
+  const loginLimit = rateLimit({
+    ...limits, skipSuccessfulRequests: true,
     message: { error: 'Too many failed attempts. Try again in 15 minutes.' },
   });
 
-  router.post('/auth/register', limit, validate(registration,
+  router.post('/auth/register', registrationLimit, validate(registration,
     'Check your name, email and organisation. Use at least 15 characters and at most 72 UTF-8 bytes for your password.'),
   async (req, res) => {
     const { name, email, password, organisation } = req.input;
@@ -56,7 +63,7 @@ export function authRouter({ users, secret, cost = 12 }) {
     }
   });
 
-  router.post('/auth/login', limit, validate(login, 'Check your email address and password.'),
+  router.post('/auth/login', loginLimit, validate(login, 'Check your email address and password.'),
     async (req, res) => {
       const user = await users.credentials(req.input.email);
       const matches = await bcrypt.compare(req.input.password, user?.passwordHash ?? await fallbackHash);
