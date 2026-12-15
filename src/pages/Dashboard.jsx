@@ -297,7 +297,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-5">
       {/* Row 1: welcome and status */}
-      <section className="card grid overflow-hidden lg:grid-cols-[1fr_340px]">
+      <section className="card grid lg:grid-cols-[1fr_340px]">
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <DemoTag />
@@ -330,7 +330,7 @@ export default function Dashboard() {
             <DateRangePicker align="left" />
           </div>
         </div>
-        <div className="relative hidden min-h-[180px] lg:block">
+        <div className="relative hidden min-h-[180px] overflow-hidden rounded-r-card lg:block">
           <img src="/images/overview.jpg" alt="Aerial view of a dense conifer forest" className="absolute inset-0 h-full w-full object-cover" loading="eager" />
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/10 to-transparent" />
           <div className="absolute bottom-3 right-3 rounded-lg bg-forest-deep/80 px-3 py-2 text-white backdrop-blur-sm">

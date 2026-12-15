@@ -38,7 +38,6 @@ export function AuthProvider({ children }) {
   const token = session?.token;
   const expireSession = useCallback(() => {
     setSession(current => current?.token === token ? null : current);
-    setNotice('Please sign in again.');
   }, [token]);
 
   const request = useCallback(async (path, options = {}) => {

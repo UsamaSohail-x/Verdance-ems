@@ -66,7 +66,7 @@ export default function MapView({ stations: list, selectedId, onSelect, height =
   const focus = useMemo(() => list.find((s) => s.id === selectedId), [list, selectedId]);
 
   return (
-    <div className={`relative overflow-hidden rounded-lg border border-line ${className}`} style={{ height }}>
+    <div className={`relative isolate overflow-hidden rounded-lg border border-line ${className}`} style={{ height }}>
       <MapContainer center={[53.47, -2.24]} zoom={10} scrollWheelZoom={false} className="h-full w-full" attributionControl>
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"

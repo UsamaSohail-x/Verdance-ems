@@ -1,4 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+// Keep a menu beside its trigger, shifting it inward at either viewport edge.
+export function useMenuPosition(open, align) {
+  const panel = useRef(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const menu = panel.current;
+    const anchor = menu.parentElement;
+    const place = () => {
+      const { left, right } = anchor.getBoundingClientRect();
+      const width = menu.offsetWidth;
+      const preferred = align === 'right' ? right - width : left;
+      const limit = document.documentElement.clientWidth - width - 8;
+      menu.style.left = Math.max(8, Math.min(preferred, limit)) - left + 'px';
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open, align]);
+  return panel;
+}
 
 export function useClickOutside(onOutside, active = true) {
   const ref = useRef(null);

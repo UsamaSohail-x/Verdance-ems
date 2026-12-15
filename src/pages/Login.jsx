@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Info, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
 import PasswordInput from '../components/PasswordInput';
 import { useAuth } from '../context/AuthContext';
@@ -49,13 +49,6 @@ export default function Login() {
       <h1 className="text-[26px] font-semibold">Sign in</h1>
       <p className="mt-1.5 text-[13.5px] text-ink-muted">Use your registered Verdance account.</p>
 
-      <div className="mt-5 flex gap-3 rounded-lg border border-info/25 bg-info/[0.07] px-3.5 py-3 text-[12.5px] text-ink-soft">
-        <Info size={16} className="mt-0.5 shrink-0 text-info" />
-        <div>
-          <p className="font-semibold text-ink">Private session</p>
-          <p className="mt-0.5">Sign in again after a refresh or 15 minutes. Previous browser-only accounts need to register again.</p>
-        </div>
-      </div>
       {notice && <p className="mt-3 text-sm text-ink-soft" role="status">{notice}</p>}
 
       <form onSubmit={submit} noValidate className="mt-6 space-y-4">

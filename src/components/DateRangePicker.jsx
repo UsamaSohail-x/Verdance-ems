@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { CalendarDays, ChevronDown } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { useClickOutside } from '../utils/hooks';
+import { useClickOutside, useMenuPosition } from '../utils/hooks';
 import { HISTORY_DAYS, RANGE_PRESETS, rangeLabel } from '../data/environmentalData';
 import { addDays, isoDate, parseIsoDate } from '../utils/format';
 
@@ -11,6 +11,7 @@ export default function DateRangePicker({ align = 'right', compact = false }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useClickOutside(close, open);
+  const panel = useMenuPosition(open, align);
   const today = new Date();
   const [start, setStart] = useState(isoDate(addDays(today, -13)));
   const [end, setEnd] = useState(isoDate(today));
@@ -36,7 +37,7 @@ export default function DateRangePicker({ align = 'right', compact = false }) {
         <ChevronDown size={14} className="text-ink-muted" />
       </button>
       {open && (
-        <div role="dialog" aria-label="Choose date range" className={`animate-pop absolute z-[900] mt-1.5 w-72 rounded-lg border border-line bg-white p-3 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div ref={panel} role="dialog" aria-label="Choose date range" className="animate-pop absolute top-full z-[900] mt-1.5 max-h-[calc(100dvh-8rem)] w-72 max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border border-line bg-white p-3 shadow-pop">
           <p className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-ink-muted">Quick ranges</p>
           <div className="grid grid-cols-2 gap-1.5">
             {RANGE_PRESETS.map((p) => (

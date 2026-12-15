@@ -31,7 +31,7 @@ export default function DashboardLayout() {
       />
       <div className={`transition-[padding] duration-200 ${collapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]'}`}>
         <Topbar onOpenMobile={() => setMobileOpen(true)} />
-        <main id="main" className="mx-auto max-w-[1480px] px-4 py-5 sm:px-6 sm:py-6">
+        <main id="main" className="isolate mx-auto max-w-[1480px] px-4 py-5 sm:px-6 sm:py-6">
           {readingMessage && <p role="status" className="mb-3 rounded-lg bg-sage-light px-4 py-2 text-sm text-forest">{readingMessage}</p>}
           {historyMessage && <p role="status" className="mb-3 rounded-lg bg-sage-light px-4 py-2 text-sm text-forest">
             {historyMessage} {retryHistory && <button className="underline" onClick={retryHistory}>Retry</button>}

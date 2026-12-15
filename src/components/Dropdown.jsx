@@ -1,12 +1,13 @@
 import { useCallback, useId, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
-import { useClickOutside } from '../utils/hooks';
+import { useClickOutside, useMenuPosition } from '../utils/hooks';
 
 // Accessible single-select dropdown used for filters across the app.
 export default function Dropdown({ value, onChange, options, label, icon: Icon, align = 'left', className = '', buttonClassName = '', width = 'w-60' }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const ref = useClickOutside(close, open);
+  const panel = useMenuPosition(open, align);
   const id = useId();
   const current = options.find((o) => o.value === value);
 
@@ -44,9 +45,10 @@ export default function Dropdown({ value, onChange, options, label, icon: Icon, 
       </button>
       {open && (
         <ul
+          ref={panel}
           id={id}
           role="listbox"
-          className={`animate-pop absolute z-[900] mt-1.5 max-h-72 overflow-auto rounded-lg border border-line bg-white p-1 shadow-pop ${width} ${align === 'right' ? 'right-0' : 'left-0'}`}
+          className={`animate-pop absolute top-full z-[900] mt-1.5 max-h-72 max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border border-line bg-white p-1 shadow-pop ${width}`}
         >
           {options.map((o) => (
             <li key={o.value}>

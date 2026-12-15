@@ -5,9 +5,11 @@ import { DemoTag } from './StatusBadge';
 export default function PageHeader({ title, description, actions, image, imageAlt, eyebrow }) {
   if (image) {
     return (
-      <div className="relative mb-5 overflow-hidden rounded-card border border-line bg-forest-deep">
-        <img src={image} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover opacity-60" loading="eager" decoding="async" />
-        <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/95 via-forest-deep/70 to-forest-deep/10" />
+      <div className="relative mb-5 rounded-card border border-line bg-forest-deep">
+        <div className="absolute inset-0 overflow-hidden rounded-[inherit]">
+          <img src={image} alt={imageAlt} className="absolute inset-0 h-full w-full object-cover opacity-60" loading="eager" decoding="async" />
+          <div className="absolute inset-0 bg-gradient-to-r from-forest-deep/95 via-forest-deep/70 to-forest-deep/10" />
+        </div>
         <div className="relative flex min-h-[132px] flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
           <div className="max-w-xl">
             {eyebrow && <p className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-sage">{eyebrow}</p>}

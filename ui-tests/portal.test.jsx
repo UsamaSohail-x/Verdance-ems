@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AuthProvider } from '../src/context/AuthContext';
 import App from '../src/App';
@@ -81,6 +81,8 @@ test('a signed-out visitor cannot open reports or reuse prototype credentials', 
   sessionStorage.setItem('verdance.session', 'obsolete');
   open('/reports');
   await screen.findByRole('heading', { name: 'Sign in' });
+  expect(screen.queryByText('Private session')).toBeNull();
+  expect(screen.queryByText(/browser-only accounts/i)).toBeNull();
   expect(localStorage.getItem('verdance.accounts')).toBeNull();
   expect(sessionStorage.getItem('verdance.session')).toBeNull();
   expect(calls).toHaveLength(0);
@@ -150,11 +152,12 @@ test('the administrator can open the alert rule form', async () => {
   screen.getByLabelText('Station and sensor');
 });
 
-test('a protected 401 clears the private screen and asks for sign-in', async () => {
+test('a protected 401 clears the private screen and returns to a clean sign-in form', async () => {
   routes['/stations'] = () => json({ error: 'Expired' }, 401);
   await signIn();
-  await screen.findByText('Please sign in again.');
-  screen.getByRole('heading', { name: 'Sign in' });
+  await waitFor(() => expect(calls.some(c => c.path === '/stations')).toBe(true));
+  await screen.findByRole('heading', { name: 'Sign in' });
+  expect(screen.queryByText('Please sign in again.')).toBeNull();
   expect(screen.queryByText('Shared alert rules')).toBeNull();
 });
 
@@ -214,5 +217,22 @@ test('a recorded air sample can be exported from the reports dialog', async () =
   expect(downloads).toHaveLength(1);
   expect(downloads[0]).toMatch(/^verdance-simulated-.*\.csv$/);
   expect(makeUrl.mock.calls[0][0].type).toContain('text/csv');
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('the page date picker updates the top bar and supports keyboard dismissal', async () => {
+  await signIn('/reports');
+  const page = within(await screen.findByRole('main'));
+  const trigger = await page.findByRole('button', { name: 'Last 7 days UTC' });
+  fireEvent.click(trigger);
+  const panel = screen.getByRole('dialog', { name: 'Choose date range' });
+  expect(within(panel).getByText('Apply range')).toBeTruthy();
+  fireEvent.click(within(panel).getByText('Last 30 days'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  const topButton = screen.getAllByRole('button', { name: 'Last 30 days UTC' })
+    .find(button => !button.closest('main'));
+  fireEvent.click(topButton);
+  screen.getByRole('dialog', { name: 'Choose date range' });
+  fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('dialog')).toBeNull();
 });
